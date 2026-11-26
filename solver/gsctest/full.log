@@ -1,0 +1,222 @@
+  [  228.5s] initialised (max moves in a position: 54)
+  checkpoint at level 0 written
+  [ 1774.2s] depth   1: 2468129021 positions
+  [ 1842.9s] depth   2: 65041612 positions
+  [ 1882.4s] depth   3: 75985595 positions
+  [ 1959.2s] depth   4: 56949227 positions
+  [ 2006.8s] depth   5: 81069554 positions
+  [ 2074.5s] depth   6: 49418046 positions
+  [ 2120.5s] depth   7: 69915036 positions
+  [ 2181.8s] depth   8: 45000539 positions
+  [ 2227.6s] depth   9: 62043553 positions
+  [ 2289.4s] depth  10: 46367460 positions
+  checkpoint at level 10 written
+  [ 2355.1s] depth  11: 56458287 positions
+  [ 2411.4s] depth  12: 42323429 positions
+  [ 2454.9s] depth  13: 49512765 positions
+  [ 2504.6s] depth  14: 37050214 positions
+  [ 2543.2s] depth  15: 41825061 positions
+  [ 2586.7s] depth  16: 32509859 positions
+  [ 2622.1s] depth  17: 36808090 positions
+  [ 2662.7s] depth  18: 29768046 positions
+  [ 2696.4s] depth  19: 33752775 positions
+  [ 2733.8s] depth  20: 28194774 positions
+  checkpoint at level 20 written
+  [ 2785.2s] depth  21: 31293151 positions
+  [ 2820.4s] depth  22: 26526629 positions
+  [ 2849.7s] depth  23: 28281089 positions
+  [ 2881.1s] depth  24: 23958556 positions
+  [ 2906.7s] depth  25: 24475172 positions
+  [ 2933.4s] depth  26: 20828238 positions
+  [ 2955.3s] depth  27: 20263550 positions
+  [ 2977.6s] depth  28: 17145537 positions
+  [ 2996.0s] depth  29: 15838915 positions
+  [ 3013.7s] depth  30: 13318393 positions
+  checkpoint at level 30 written
+  [ 3046.0s] depth  31: 11763087 positions
+  [ 3059.8s] depth  32: 9874451 positions
+  [ 3071.0s] depth  33: 8685227 positions
+  [ 3081.8s] depth  34: 7235844 positions
+  [ 3090.8s] depth  35: 6454405 positions
+  [ 3099.4s] depth  36: 5369033 positions
+  [ 3107.0s] depth  37: 5043035 positions
+  [ 3114.2s] depth  38: 4192776 positions
+  [ 3121.3s] depth  39: 4131358 positions
+  [ 3127.6s] depth  40: 3423323 positions
+  checkpoint at level 40 written
+  [ 3153.2s] depth  41: 3457411 positions
+  [ 3158.9s] depth  42: 2911029 positions
+  [ 3164.4s] depth  43: 3001909 positions
+  [ 3169.7s] depth  44: 2560892 positions
+  [ 3174.9s] depth  45: 2664318 positions
+  [ 3179.9s] depth  46: 2264716 positions
+  [ 3184.8s] depth  47: 2386839 positions
+  [ 3189.5s] depth  48: 2045870 positions
+  [ 3194.1s] depth  49: 2135585 positions
+  [ 3198.6s] depth  50: 1832226 positions
+  checkpoint at level 50 written
+  [ 3223.9s] depth  51: 1913028 positions
+  [ 3228.3s] depth  52: 1631322 positions
+  [ 3232.6s] depth  53: 1727998 positions
+  [ 3236.7s] depth  54: 1476881 positions
+  [ 3240.8s] depth  55: 1567932 positions
+  [ 3244.7s] depth  56: 1357045 positions
+  [ 3248.7s] depth  57: 1411547 positions
+  [ 3252.5s] depth  58: 1232060 positions
+  [ 3256.3s] depth  59: 1266819 positions
+  [ 3259.9s] depth  60: 1116005 positions
+  checkpoint at level 60 written
+  [ 3283.2s] depth  61: 1141367 positions
+  [ 3286.7s] depth  62: 1040977 positions
+  [ 3290.3s] depth  63: 1079423 positions
+  [ 3294.0s] depth  64: 979471 positions
+  [ 3297.5s] depth  65: 1013834 positions
+  [ 3300.9s] depth  66: 915942 positions
+  [ 3304.3s] depth  67: 948997 positions
+  [ 3307.7s] depth  68: 840096 positions
+  [ 3311.0s] depth  69: 880136 positions
+  [ 3314.3s] depth  70: 752721 positions
+  checkpoint at level 70 written
+  [ 3338.9s] depth  71: 798805 positions
+  [ 3342.1s] depth  72: 699440 positions
+  [ 3345.3s] depth  73: 752868 positions
+  [ 3348.5s] depth  74: 647204 positions
+  [ 3351.6s] depth  75: 707466 positions
+  [ 3354.7s] depth  76: 599217 positions
+  [ 3357.8s] depth  77: 637124 positions
+  [ 3360.8s] depth  78: 553006 positions
+  [ 3363.8s] depth  79: 575589 positions
+  [ 3366.8s] depth  80: 498954 positions
+  checkpoint at level 80 written
+  [ 3389.9s] depth  81: 524529 positions
+  [ 3392.8s] depth  82: 454673 positions
+  [ 3395.8s] depth  83: 476595 positions
+  [ 3398.7s] depth  84: 418627 positions
+  [ 3401.5s] depth  85: 427904 positions
+  [ 3404.4s] depth  86: 384983 positions
+  [ 3407.2s] depth  87: 391398 positions
+  [ 3410.0s] depth  88: 352668 positions
+  [ 3412.8s] depth  89: 359803 positions
+  [ 3415.6s] depth  90: 323731 positions
+  checkpoint at level 90 written
+  [ 3439.6s] depth  91: 338087 positions
+  [ 3442.4s] depth  92: 302014 positions
+  [ 3445.1s] depth  93: 307098 positions
+  [ 3447.9s] depth  94: 271124 positions
+  [ 3450.6s] depth  95: 280430 positions
+  [ 3453.3s] depth  96: 249560 positions
+  [ 3455.9s] depth  97: 257074 positions
+  [ 3458.6s] depth  98: 246215 positions
+  [ 3461.3s] depth  99: 239825 positions
+  [ 3464.0s] depth 100: 225675 positions
+  checkpoint at level 100 written
+  [ 3486.1s] depth 101: 234405 positions
+  [ 3488.8s] depth 102: 207849 positions
+  [ 3491.4s] depth 103: 217814 positions
+  [ 3494.1s] depth 104: 197981 positions
+  [ 3496.8s] depth 105: 206878 positions
+  [ 3499.4s] depth 106: 176934 positions
+  [ 3502.0s] depth 107: 177139 positions
+  [ 3504.6s] depth 108: 158448 positions
+  [ 3507.2s] depth 109: 161642 positions
+  [ 3509.8s] depth 110: 144832 positions
+  checkpoint at level 110 written
+  [ 3531.9s] depth 111: 149104 positions
+  [ 3534.5s] depth 112: 125692 positions
+  [ 3537.1s] depth 113: 132171 positions
+  [ 3539.6s] depth 114: 104678 positions
+  [ 3542.2s] depth 115: 113849 positions
+  [ 3544.7s] depth 116: 93763 positions
+  [ 3547.2s] depth 117: 99266 positions
+  [ 3549.7s] depth 118: 90346 positions
+  [ 3552.3s] depth 119: 92372 positions
+  [ 3554.8s] depth 120: 83859 positions
+  checkpoint at level 120 written
+  [ 3575.2s] depth 121: 83972 positions
+  [ 3577.7s] depth 122: 77707 positions
+  [ 3580.2s] depth 123: 77403 positions
+  [ 3582.7s] depth 124: 70912 positions
+  [ 3585.2s] depth 125: 67601 positions
+  [ 3587.7s] depth 126: 57181 positions
+  [ 3590.2s] depth 127: 55374 positions
+  [ 3592.8s] depth 128: 47306 positions
+  [ 3595.6s] depth 129: 49256 positions
+  [ 3598.1s] depth 130: 40453 positions
+  checkpoint at level 130 written
+  [ 3619.5s] depth 131: 44073 positions
+  [ 3622.0s] depth 132: 35217 positions
+  [ 3624.5s] depth 133: 36565 positions
+  [ 3627.0s] depth 134: 29675 positions
+  [ 3629.5s] depth 135: 33849 positions
+  [ 3631.9s] depth 136: 27784 positions
+  [ 3634.4s] depth 137: 30283 positions
+  [ 3636.9s] depth 138: 24332 positions
+  [ 3639.3s] depth 139: 25106 positions
+  [ 3641.8s] depth 140: 17639 positions
+  checkpoint at level 140 written
+  [ 3662.2s] depth 141: 17344 positions
+  [ 3664.7s] depth 142: 13713 positions
+  [ 3667.2s] depth 143: 14613 positions
+  [ 3669.6s] depth 144: 11503 positions
+  [ 3672.1s] depth 145: 10086 positions
+  [ 3674.5s] depth 146: 7666 positions
+  [ 3676.9s] depth 147: 8034 positions
+  [ 3679.4s] depth 148: 6257 positions
+  [ 3681.8s] depth 149: 6854 positions
+  [ 3684.3s] depth 150: 4429 positions
+  checkpoint at level 150 written
+  [ 3703.8s] depth 151: 4852 positions
+  [ 3706.4s] depth 152: 4164 positions
+  [ 3708.9s] depth 153: 3831 positions
+  [ 3711.4s] depth 154: 2637 positions
+  [ 3713.8s] depth 155: 3057 positions
+  [ 3716.3s] depth 156: 1767 positions
+  [ 3718.8s] depth 157: 1485 positions
+  [ 3721.2s] depth 158: 1552 positions
+  [ 3723.7s] depth 159: 1603 positions
+  [ 3726.1s] depth 160: 1661 positions
+  checkpoint at level 160 written
+  [ 3749.4s] depth 161: 1828 positions
+  [ 3751.9s] depth 162: 1259 positions
+  [ 3754.5s] depth 163: 1147 positions
+  [ 3756.9s] depth 164: 783 positions
+  [ 3759.4s] depth 165: 738 positions
+  [ 3761.8s] depth 166: 677 positions
+  [ 3764.8s] depth 167: 626 positions
+  [ 3767.4s] depth 168: 596 positions
+  [ 3769.8s] depth 169: 343 positions
+  [ 3772.3s] depth 170: 309 positions
+  checkpoint at level 170 written
+  [ 3794.7s] depth 171: 198 positions
+  [ 3797.1s] depth 172: 226 positions
+  [ 3799.6s] depth 173: 120 positions
+  [ 3802.1s] depth 174: 77 positions
+  [ 3804.5s] depth 175: 180 positions
+  [ 3806.9s] depth 176: 202 positions
+  [ 3809.4s] depth 177: 129 positions
+  [ 3811.8s] depth 178: 89 positions
+  [ 3814.3s] depth 179: 75 positions
+  [ 3816.7s] depth 180: 39 positions
+  checkpoint at level 180 written
+  [ 3836.5s] depth 181: 56 positions
+  [ 3839.0s] depth 182: 23 positions
+  [ 3841.4s] depth 183: 12 positions
+  [ 3843.9s] depth 184: 29 positions
+  [ 3846.4s] depth 185: 4 positions
+  [ 3848.8s] depth 186: 4 positions
+  [ 3851.2s] depth 187: 2 positions
+  [ 3853.7s] depth 188: 5 positions
+  [ 3856.1s] depth 189: 1 positions
+  checkpoint at level 189 written
+depth exceeded 190 plies: widen the table (a checkpoint was written)
+pieces=GJDP  positions per side to move: 3899017800  (table 3.899 GB)
+rank/unrank round trip ok (200000 samples)
+  [    0.0s] continuing beyond 190 plies with the sparse tail
+  deepest level reached: 189 plies
+pieces=GJDP  positions per side to move: 3899017800  (table 3.899 GB)
+rank/unrank round trip ok (200000 samples)
+resuming from checkpoint: levels 1..189 already processed
+solve time: 2.4 s
+win=3167565804 loss=595552585 draw=135899411  max depth=189
+START: draw
+saved full.tb

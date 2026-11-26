@@ -1,0 +1,15 @@
+4x4 board. 
+4 types of pieces:
+    1. General (G): If your General gets captured (by either player), the game ends, you lose, and your opponent wins. Moves like a chess king, but can only move diagonally if it can reach the destination square in 2 non-capturing wazir moves. (e.g. it can only move to its top-left square when either its top square or left square is empty.)
+    2. Jing (J): Moves like the silver general in Shogi. (1 square diagonally or up.)
+    3. Di (D): Moves like a wazir. (1 square orthogonally.)
+    4. Pye (P): Moves like a rook horizontally, or 1 square up.
+The starting position is: (E means empty square, _f means friendly piece, _o means opponent piece)
+Go Jo Do Po
+E  E  E  E  
+E  E  E  E  
+Pf Df Jf Gf
+
+In this game, you can also capture your own pieces. When you capture a piece, it goes to your hand (regardless of who owned it), and on each move, you can drop a piece in your hand onto an empty square instead of moving a piece already on the board. You don't need to be worried about what happens when a player has no legal moves, because it's impossible. Draws are never enforced by rules; they are only reached when both players agree.
+
+If there is anything unclear, please point it out.

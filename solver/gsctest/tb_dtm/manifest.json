@@ -1,0 +1,14 @@
+{
+ "magic": "G4TB-web",
+ "version": 1,
+ "mask": "GJDP",
+ "total": 3899017800,
+ "format": "dtm8",
+ "chunkLog2": 17,
+ "chunks": 29748,
+ "filesPerDir": 1000,
+ "ext": ".bin",
+ "codec": "deflate-raw",
+ "compressedBytes": 895969425,
+ "largestChunk": 81936
+}

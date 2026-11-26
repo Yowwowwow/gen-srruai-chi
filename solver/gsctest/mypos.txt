@@ -1,0 +1,7 @@
+.  .  .  .  
+.  Go .  .  
+.  .  .  .  
+.  Gf .  .  
+hand o: J D P
+hand f: J D P
+turn f
