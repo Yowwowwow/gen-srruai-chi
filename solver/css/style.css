@@ -1,0 +1,104 @@
+/* @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c&family=Nunito:ital,wght@0,200..1000;1,200..1000&family=Open+Sans:ital,wght@0,300..800;1,300..800&display=swap'); */
+
+/* @import url('https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,200..1000;1,200..1000&display=swap'); */
+
+body::before {
+    content: '';
+    display: block;
+    margin-bottom: 5rem;
+}
+
+* {
+    padding: 0;
+    margin: 0;
+}
+
+/* @font-face {
+    font-family: 'ChillRoundFRegular';
+    src: url(../fonts/ChillRoundFRegular.woff2);
+    font-display: swap;
+} */
+
+/* .nunito-common {
+  font-family: "Nunito", sans-serif;
+  font-optical-sizing: auto;
+  font-weight: 700;
+  font-style: normal;
+} */
+
+/* body:not(.loaded) {
+  opacity: 0;
+  visibility: hidden;
+  overflow: hidden; 
+  background: white; 
+  height: 100vh;
+} */
+
+/* 加载完成后显示 */
+/* body.loaded {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.3s ease-in; 
+} */
+
+#loading {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  /* font-size: 24px; */
+  color: #666;
+}
+
+.appLoading {
+  display: none;
+}
+
+h1 {
+  font-size: 3rem;
+}
+
+.homeText {
+  font-size: 1.5rem;
+}
+
+html {
+    scroll-padding-top: 5rem;
+  }
+  
+.nav-link i {
+    font-size: 20px;  /* 设置图标的大小 */
+  }
+
+#carouselText {
+    transition: all 0.3s;
+}
+
+/* :root {
+  --bs-font-sans-serif: 'ChillRoundFRegular', Arial, sans-serif;
+} */
+
+.dropdown-menu {
+    --bs-dropdown-min-width: 5rem;
+}
+
+.scrollable-container {
+    width: 72%;  /* 宽度为 100% */
+    height: 200px; /* 固定高度 */
+    overflow-y: auto; /* 超出部分显示垂直滚动条 */
+    border: 2px solid #ccc; /* 可选边框 */
+    padding: 10px;
+  }
+
+@keyframes fadeInOut {
+    0% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 1;
+    }
+}
+
+.fade-animation {
+    animation: fadeInOut 0.5s ease-in-out forwards;
+  }

@@ -232,6 +232,78 @@ export function parsePosition(text, mask = 'GJDP') {
   return { pos: side === 'f' ? f : flipPos(f), side };
 }
 
+
+// ---------------------------------------------------------------- 20-digit position code
+// Digits 1-16: squares a1,b1,c1,d1, a2,...,d4 (index = (rank-1)*4+file): 0 empty, 1-4 = G/J/D/P of the player who moves
+// first ('f', bottom), 5-8 = G/J/D/P of the player who moves second ('o', top). Digits 17-19: number of J, D, P in the
+// hand of the first player (0-2). Digit 20: 0 = the first player is to move, 1 = the second player is to move.
+// The second player's hand is not written: it is whatever is left of the two pieces of each type. Example, the start:
+// "43210000000056780000". The code is a string (leading zeros matter, and 20 digits exceed exact JS numbers).
+
+// Checks a code without throwing: {legal, error (first problem or null), errors (all problems), pos, side}.
+// 'legal' means the code describes a position the tablebase covers: well-formed, one General per side, and no more than two
+// of each of J, D, P in total once the second player's hand is filled in (pieces of a type absent from 'mask' must be 0).
+// Positions the players could never reach in a real game are NOT rejected (the table solves every arrangement).
+export function checkCode(code, mask = 'GJDP') {
+  const fail = (...errors) => ({ legal: false, error: errors[0], errors, pos: null, side: null });
+  if (typeof code !== 'string') return fail('the code must be a string of 20 digits (not a number: leading zeros matter)');
+  const s = code.trim();
+  if (!/^[0-9]{20}$/.test(s)) return fail(`the code must be exactly 20 digits (got ${s.length} characters${/^[0-9]*$/.test(s) ? '' : ', and some are not digits'})`);
+  const d = [...s].map(Number), has = (t) => mask.includes('GJDP'[t - 1]), errors = [];
+  const f = newPos(), cnt = [0, 1, 2, 3, 4].map(() => [0, 0]);
+  for (let i = 0; i < 16; i++) {
+    const v = d[i], sq = squareName(i, 'f'); if (v === 0) continue;
+    if (v > 8) { errors.push(`square ${sq}: digit ${v} is not in 0-8`); continue; }
+    const owner = v > 4 ? 1 : 0, ty = v - 4 * owner;
+    if (!has(ty)) { errors.push(`square ${sq}: there is no ${NAMES[ty]} in a ${mask} game`); continue; }
+    f.b[i] = ty | (owner << 3); cnt[ty][owner]++;
+  }
+  for (let t = J; t <= P; t++) {
+    const h = d[14 + t];                                   // digits 17, 18, 19 for J, D, P
+    if (h > 2) { errors.push(`hand digit for ${NAMES[t]} is ${h}; it must be 0, 1 or 2`); continue; }
+    if (h && !has(t)) { errors.push(`the first player's hand holds a ${NAMES[t]}, which does not exist in a ${mask} game`); continue; }
+    f.h[0][t] = h;
+  }
+  if (d[19] > 1) errors.push(`the last digit is ${d[19]}; it must be 0 (first player to move) or 1 (second player to move)`);
+  for (const o of [0, 1]) if (cnt[G][o] !== 1) errors.push(`the ${o ? 'second' : 'first'} player needs exactly one General (digit ${o ? 5 : 1}) on the board, found ${cnt[G][o]}`);
+  for (let t = J; t <= P; t++) {
+    const total = has(t) ? 2 : 0, used = cnt[t][0] + cnt[t][1] + f.h[0][t];
+    if (used > total) errors.push(`too many ${NAMES[t]}: ${cnt[t][0] + cnt[t][1]} on the board plus ${f.h[0][t]} in the first player's hand is more than ${total}`);
+    else f.h[1][t] = total - used;                          // the rest is in the second player's hand
+  }
+  if (errors.length) return fail(...errors);
+  const side = d[19] === 0 ? 'f' : 'o';
+  return { legal: true, error: null, errors: [], pos: side === 'f' ? f : flipPos(f), side };
+}
+export function decodeCode(code, mask = 'GJDP') {            // -> { pos, side }; throws an Error describing the problem
+  const r = checkCode(code, mask); if (!r.legal) throw new Error(r.error);
+  return { pos: r.pos, side: r.side };
+}
+export function encodeCode(pos, side, mask = 'GJDP') {       // (pos, side) -> 20-digit string
+  const f = side === 'f' ? pos : flipPos(pos); let s = '';
+  for (let i = 0; i < 16; i++) { const c = f.b[i]; s += c ? typeOf(c) + 4 * ownerOf(c) : 0; }
+  for (let t = J; t <= P; t++) s += f.h[0][t];
+  s += side === 'f' ? '0' : '1';
+  const r = checkCode(s, mask); if (!r.legal) throw new Error('this position cannot be encoded: ' + r.error);
+  return s;
+}
+export const codeToText = (code, mask = 'GJDP') => { const { pos, side } = decodeCode(code, mask); return positionToText(pos, side); };
+export const textToCode = (text, mask = 'GJDP') => { const { pos, side } = parsePosition(text, mask); return encodeCode(pos, side, mask); };
+// Rank = the table index (canonical: it ignores left-right mirroring and which player is which). 'table' is a ChunkedTable
+// or a ranker from makeRanker(). All codes of equivalent positions (mirror images, colour-swapped) give the same rank.
+export function codeToRank(code, table) {
+  const R = table.ranker || table, { pos } = decodeCode(code, R.mask); return R.rankCanon(pos);
+}
+// The inverse is not unique (a rank stands for a whole family of equivalent positions); this returns the canonical
+// representative: the mover's General on file a or b, and 'side' (default 'f') is the player to move.
+export function rankToCode(rank, table, side = 'f') {
+  const R = table.ranker || table;
+  if (!Number.isInteger(rank) || rank < 0 || rank >= R.total) throw new Error(`rank must be an integer in 0..${R.total - 1}`);
+  return encodeCode(R.unrank(rank), side, R.mask);
+}
+export const canonicalCode = (code, table) => rankToCode(codeToRank(code, table), table, 'f');
+export const sameUpToSymmetry = (a, b, table) => codeToRank(a, table) === codeToRank(b, table);
+
 // ---------------------------------------------------------------- the chunked table
 async function inflateRaw(u8) {
   if (typeof DecompressionStream !== 'undefined') {
