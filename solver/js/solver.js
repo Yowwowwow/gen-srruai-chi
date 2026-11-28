@@ -85,7 +85,10 @@ let tmvs = 0; //temp moves
 let moves = 0;
 let points = 0;
 let gotsave = false;
+const queryString = window.location.search.slice(1);
+console.log(queryString);
 let poscode = "43210000000056780000";
+if(tb.checkCode(queryString).legal)poscode=queryString;
 let reverse = false;
 function DigitToSrc(c){
     if(c=="0")return BLANK;
@@ -269,157 +272,6 @@ function Pic(s){
 function MVPic(s){
     return `<img src="sprites/${s}.png" style="height: 7.5rem; margin: 0.25rem;">`;
 }
-function UpdateUI(scoreOnly=false){
-    const scoreTexts = [
-        `Score: ${points}&nbsp;&nbsp;&nbsp;Moves: ${moves}`,
-        `分數：${points}&nbsp;&nbsp;&nbsp;步數：${moves}`,
-        `分数：${points}&nbsp;&nbsp;&nbsp;步数：${moves}`,
-        `スコア：${points}&nbsp;&nbsp;&nbsp;手数：${moves}`
-    ];
-    const highScoreTexts = [
-        "&nbsp;&nbsp;&nbsp;High score!",
-        "&nbsp;&nbsp;&nbsp;新紀錄！",
-        "&nbsp;&nbsp;&nbsp;新纪录！",
-        "&nbsp;&nbsp;&nbsp;ハイスコア！"
-    ];
-    const winningTexts = [
-        `YOU WIN! ⭐⭐⭐`,// (Score reached ${WINSCORE})`,
-        `勝利！⭐⭐⭐`,//（分數達到${WINSCORE}）`,
-        `胜利！⭐⭐⭐`,//（分数达到${WINSCORE}）`,
-        `YOU WIN! ⭐⭐⭐`,//（スコア${WINSCORE}到達）`
-    ];
-    const gameoverTexts = [
-        `GAME OVER`,
-        `GAME OVER`,
-        `GAME OVER`,
-        `GAME OVER`
-    ];
-    let st = scoreTexts[language];
-    if(isHighScoring()) st += highScoreTexts[language];
-    if(winning)st += `<br>${winningTexts[language]}`;
-    if(gameover)st += `<br>${gameoverTexts[language]}`;
-    scoreText.innerHTML = st;
+function UpdateUI(){
 
-    if(scoreOnly)return;
-
-    const restartTexts = ["Restart", "重新開始", "重新开始", "リスタート"];
-    const restartAsks = ["Start a new game?", "是否重開一局新遊戲？", "是否重开一局新游戏？", "新しいゲームを始めますか？"];
-    const yesTexts = ["Yes", "是", "是", "はい"];
-    const noTexts = ["No", "否", "否", "いいえ"];
-    restartTitle.innerHTML = restartTexts[language];
-    restartAsk.innerHTML = restartAsks[language];
-    restartYesBtn.innerHTML = yesTexts[language];
-    restartNoBtn.innerHTML = noTexts[language];
-
-    const statsTitles = ["Statistics", "遊玩紀錄", "游玩纪录", "統計情報"];
-    let hs = localStorage.getItem(BESTKEY)?.split(',') ?? ["-","-"];
-    if(hs.length!=2)hs = ["-","-"];
-    for(let i=0;i<2;i++){
-        hs[i] = parseInt(hs[i]);
-        if(!Number.isInteger(hs[i]))hs[i]="-";
-    }
-    let fw = parseInt(localStorage.getItem(FASTKEY));
-    if(!Number.isInteger(fw))fw = "-";
-    let tw = parseInt(localStorage.getItem(WINSKEY));
-    if(!Number.isInteger(tw))tw = 0;
-    let tso = parseInt(localStorage.getItem(TPTSKEY));
-    if(!Number.isInteger(tso))tso = points; else tso += points;
-    const statsTexts = [
-        `
-            High Score: ${hs[0]} (${hs[1]} moves)<br>
-            Fastest Win: ${fw} moves<br>
-            Total Wins: ${tw}<br>
-            Total Score: ${tso}
-        `,
-        `
-            最高分：${hs[0]}（${hs[1]}步）<br>
-            最快勝利：${fw}步<br>
-            總勝利數：${tw}<br>
-            總得分：${tso}
-        `,
-        `
-            最高分：${hs[0]}（${hs[1]}步）<br>
-            最快胜利：${fw}步<br>
-            总胜利数：${tw}<br>
-            总得分：${tso}
-        `,
-        `
-            ハイスコア：${hs[0]}（${hs[1]}手）<br>
-            最速勝利：${fw}手<br>
-            総勝利数：${tw}<br>
-            合計スコア：${tso}
-        `
-    ];
-    statsTitle.innerHTML = statsTitles[language];
-    statsContent.innerHTML = statsTexts[language];
-
-    const helpTitles = ["How to Play","遊戲規則","游戏规则","遊び方"];
-    const helpContents = [
-        `
-            Merge animals, eat carrots, get ${WINSCORE} points to win!<br>
-            If you merge two identical animals except ${Pic(RABBIT)} and ${Pic(CAT)}, they turn into a ${Pic(CARROT)} if their move doesn't contain the number 3, or a ${Pic(GCARR)} if it does! Each ${Pic(CARROT)} grants 1 point when eaten, and each ${Pic(GCARR)} grants 4.<br>
-            Other merges create an animal whose move is the sum of the two animals you use. However, if a number higher than 3 appears in that animal's move, it becomes a ${Pic(MONSTER)} instead! ${Pic(MONSTER)} can't move, and no one can move to it!<br>
-            Additionally, a bonus ${Pic(SCARR)} spawns for every ${MVSC} moves you make. It grants 2 points when eaten!<br>
-            How the animals move:<br>
-            ${MVPic("01")} Rabbit: (0,1)<br>
-            ${MVPic("11")} Cat: (1,1)<br>
-            ${MVPic("02")} Frog: (0,2)<br>
-            ${MVPic("12")} Horse: (1,2)<br>
-            ${MVPic("22")} Elephant: (2,2)<br>
-            ${MVPic("03")} Dog: (0,3)<br>
-            ${MVPic("13")} Camel: (1,3)<br>
-            ${MVPic("23")} Zebra: (2,3)<br>
-            ${MVPic("33")} Gecko: (3,3)
-        `,
-        `
-            結合動物，吃胡蘿蔔，得到${WINSCORE}分以勝利！<br>
-            若把${Pic(RABBIT)}和${Pic(CAT)}以外的兩隻相同動物結合，只要該動物的走法不含數字3就會合出${Pic(CARROT)}，否則會合出${Pic(GCARR)}！吃到${Pic(CARROT)}可以得1分，而${Pic(GCARR)}則是4分。<br>
-            其他結合會合出走法為所使用的兩隻動物走法之和的動物，但若合出的走法含有大於3的數字，則會變成${Pic(MONSTER)}！${Pic(MONSTER)}不能移動，動物也不能移到${Pic(MONSTER)}上！<br>
-            此外，每走${MVSC}步就會生成一根獎勵${Pic(SCARR)}。若吃到就會得2分！<br>
-            動物的移動方式：<br>
-            ${MVPic("01")} 兔：(0,1)<br>
-            ${MVPic("11")} 貓：(1,1)<br>
-            ${MVPic("02")} 蛙：(0,2)<br>
-            ${MVPic("12")} 馬：(1,2)<br>
-            ${MVPic("22")} 象：(2,2)<br>
-            ${MVPic("03")} 狗：(0,3)<br>
-            ${MVPic("13")} 駱駝：(1,3)<br>
-            ${MVPic("23")} 斑馬：(2,3)<br>
-            ${MVPic("33")} 守宮：(3,3)
-        `,
-        `
-            结合动物，吃胡萝卜，得到${WINSCORE}分以胜利！<br>
-            若把${Pic(RABBIT)}和${Pic(CAT)}以外的两只相同动物结合，只要该动物的走法不含数字3就会合出${Pic(CARROT)}，否则会合出${Pic(GCARR)}！吃到${Pic(CARROT)}可以得1分，而${Pic(GCARR)}则是4分。<br>
-            其他结合会合出走法为所使用的两只动物走法之和的动物，但若合出的走法含有大于3的数字，则会变成${Pic(MONSTER)}！${Pic(MONSTER)}不能移动，动物也不能移到${Pic(MONSTER)}上！<br>
-            此外，每走${MVSC}步就会生成一根奖励${Pic(SCARR)}。若吃到就会得2分！<br>
-            动物的移动方式：<br>
-            ${MVPic("01")} 兔：(0,1)<br>
-            ${MVPic("11")} 猫：(1,1)<br>
-            ${MVPic("02")} 蛙：(0,2)<br>
-            ${MVPic("12")} 马：(1,2)<br>
-            ${MVPic("22")} 象：(2,2)<br>
-            ${MVPic("03")} 狗：(0,3)<br>
-            ${MVPic("13")} 骆驼：(1,3)<br>
-            ${MVPic("23")} 斑马：(2,3)<br>
-            ${MVPic("33")} 守宫：(3,3)
-        `,
-        `
-            動物を合体させて、ニンジンを食べて、${WINSCORE}ポイント獲得でWIN！<br>
-            ${Pic(RABBIT)}と${Pic(CAT)}以外の同じ動物同士を合体させると、その動物の動きに数字の3が含まれていなければ${Pic(CARROT)}、含まれていれば${Pic(GCARR)}になります！${Pic(CARROT)}を食べると1ポイント、${Pic(GCARR)}を食べると4ポイント獲得できます。<br>
-            それ以外の合体では、2匹の動きを足し合わせた動きの動物になります。ただし、その動きに3より大きい数字が含まれる場合は、代わりに${Pic(MONSTER)}になります！${Pic(MONSTER)}は動けず、他の動物もそのマスへ移動できません！<br>
-            さらに、${MVSC}手ごとにボーナスの${Pic(SCARR)}が出現します。食べると2ポイント獲得できます！<br>
-            動物の動き方：<br>
-            ${MVPic("01")} ウサギ：(0,1)<br>
-            ${MVPic("11")} ネコ：(1,1)<br>
-            ${MVPic("02")} カエル：(0,2)<br>
-            ${MVPic("12")} ウマ：(1,2)<br>
-            ${MVPic("22")} ゾウ：(2,2)<br>
-            ${MVPic("03")} イヌ：(0,3)<br>
-            ${MVPic("13")} ラクダ：(1,3)<br>
-            ${MVPic("23")} シマウマ：(2,3)<br>
-            ${MVPic("33")} ヤモリ：(3,3)
-        `
-    ];
-    helpTitle.innerHTML = helpTitles[language];
-    helpContent.innerHTML = helpContents[language];
 }

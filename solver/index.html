@@ -126,7 +126,7 @@
                                 <li class="nav-item me-2" onclick="FlipBoard()">
                                     <a class="nav-link"><i class="iconfont" style="vertical-align: middle;"></i><img src="img/flip.svg" style="height: 20px;"> Flip board</a>
                                 </li>
-                                <li class="nav-item dropdown me-2">
+                                <!-- <li class="nav-item dropdown me-2">
                                     <a class="nav-link lang dropdown-toggle" role="button" data-bs-toggle="dropdown"
                                         aria-expanded="false"><i class="iconfont icon-language" style="vertical-align: middle"></i> 
                                          Language
@@ -145,7 +145,7 @@
                                         </li>
                                         <li data-lid="3">日本語</li>
                                     </ul>
-                                </li>
+                                </li> -->
                                 <!-- <li class="nav-item me-2">
                                     <a class="nav-link" id="navSteamLink" href="#" target="_blank">
                                         <img src="./pictures/icon/steam.ico" style="width: 24px; vertical-align: middle;" alt=""></i></a>
@@ -289,6 +289,7 @@
         language = 0;
         const numberOfLanguages = 4
     </script>
+    <script src="gsctest/tb.global.js"></script>
     <script src="js/solver.js"></script>
     <script>
       let homeTexts = []
@@ -318,17 +319,17 @@
           document.getElementById('app').classList.remove('appLoading')
 
           //document.getElementById('steamLink').href = links.steam
-          document.getElementById('discordLink').href = links.discord
-          document.getElementById('youtubeLink').href = links.youtube
-          document.getElementById('twitterLink').href = links.twitter
-          document.getElementById('navSteamLink').href = links.steam
-          document.getElementById('ctgLink').href = links.carrotourguide
+          //document.getElementById('discordLink').href = links.discord
+          //document.getElementById('youtubeLink').href = links.youtube
+          //document.getElementById('twitterLink').href = links.twitter
+          //document.getElementById('navSteamLink').href = links.steam
+          //document.getElementById('ctgLink').href = links.carrotourguide
           ApplySavedLanguage();
       })
       .catch(error => console.error('Error loading JSON:', error));
 
-      const languageButton = document.querySelector('.dropdown-menu')
-      languageButton.addEventListener('click', languageToggle)
+      //const languageButton = document.querySelector('.dropdown-menu')
+      //languageButton.addEventListener('click', languageToggle)
 
       // 导航
       const topLink = document.querySelector('.top')

@@ -1,0 +1,457 @@
+// Generated from tb.mjs by make_global.py - do not edit. Defines the global `tb`.
+(function (global) {
+"use strict";
+// tb.mjs - browser/Node library for querying the 4x4 drop-chess tablebase from static files.
+// Mirrors tb.cpp exactly (ranking, move generation, value conventions). No dependencies.
+//
+// Conventions: a position is always stored from the MOVER's point of view: board index = y*4+x, rank 0 is the mover's
+// back rank, the mover moves "up" (+y). Cell code: 0 empty, else type | (owner<<3); owner 0 = mover, 1 = opponent.
+// Types: G=1 J=2 D=3 P=4. Hands: h[owner][type] counts (J,D,P only). "side" ('f' = bottom player, 'o' = top player)
+// is only needed to print moves/boards in the fixed frame.
+
+const G = 1, J = 2, D = 3, P = 4;
+const typeOf = (c) => c & 7, ownerOf = (c) => c >> 3;
+const inb = (x, y) => x >= 0 && x < 4 && y >= 0 && y < 4;
+const popcount = (v) => { v >>>= 0; let c = 0; while (v) { v &= v - 1; c++; } return c; };
+
+// ---------------------------------------------------------------- positions
+function newPos() { return { b: new Uint8Array(16), h: [new Uint8Array(5), new Uint8Array(5)] }; }
+function clonePos(p) { return { b: Uint8Array.from(p.b), h: [Uint8Array.from(p.h[0]), Uint8Array.from(p.h[1])] }; }
+function posFromArrays(b, h) { return { b: Uint8Array.from(b), h: [Uint8Array.from(h[0]), Uint8Array.from(h[1])] }; }
+function flipPos(p) {                       // the same position seen by the other player
+  const q = newPos();
+  for (let i = 0; i < 16; i++) { let c = p.b[i]; if (c) c ^= 8; q.b[15 - i] = c; }
+  for (let t = 0; t < 5; t++) { q.h[0][t] = p.h[1][t]; q.h[1][t] = p.h[0][t]; }
+  return q;
+}
+function mirrorPos(p) {                     // left-right reflection
+  const q = clonePos(p);
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) q.b[y * 4 + 3 - x] = p.b[y * 4 + x];
+  return q;
+}
+function startPos(mask = 'GJDP') {
+  const p = newPos(), has = (t) => mask.includes('GJDP'[t - 1]);
+  const bottom = [P, D, J, G], top = [G, J, D, P];
+  for (let x = 0; x < 4; x++) { if (has(bottom[x])) p.b[x] = bottom[x]; if (has(top[x])) p.b[12 + x] = top[x] | 8; }
+  return p;
+}
+
+// ---------------------------------------------------------------- ranking (canonical, mirror-reduced)
+function makeRanker(mask) {
+  const types = []; for (const t of [J, D, P]) if (mask.includes('GJDP'[t - 1])) types.push(t);
+  const K = types.length, cnt = [];
+  for (let k = 0; k <= K; k++) cnt.push(new Array(17).fill(0));
+  for (let m = 0; m <= 16; m++) cnt[K][m] = 1;
+  for (let k = K - 1; k >= 0; k--) for (let m = 0; m <= 16; m++) {
+    let v = 3 * cnt[k + 1][m];
+    if (m >= 1) v += 4 * m * cnt[k + 1][m - 1];
+    if (m >= 2) v += 4 * (m * (m - 1) / 2) * cnt[k + 1][m - 2];
+    cnt[k][m] = v;
+  }
+  const total = 120 * cnt[0][14];
+  const needsMirror = (p) => { for (let i = 0; i < 16; i++) if (p.b[i] === G) return (i & 3) >= 2; return false; };
+  const selectFree = (used, idx) => { for (let s = 0; s < 16; s++) if (!((used >> s) & 1)) { if (idx-- === 0) return s; } return -1; };
+  function rankPos(p) {                            // p must be canonical (mover's General on file 0/1)
+    let g0 = -1, g1 = -1;
+    for (let i = 0; i < 16; i++) { const c = p.b[i]; if (c && typeOf(c) === G) { if (ownerOf(c) === 0) g0 = i; else g1 = i; } }
+    let R = (((g0 >> 2) * 2 + (g0 & 3)) * 15 + g1 - (g1 > g0 ? 1 : 0)) * cnt[0][14];
+    let used = (1 << g0) | (1 << g1);
+    for (let k = 0; k < K; k++) {
+      const t = types[k]; let a = 0; const sq = [0, 0], ow = [0, 0];
+      for (let i = 0; i < 16; i++) { const c = p.b[i]; if (c && typeOf(c) === t) { sq[a] = i; ow[a] = ownerOf(c); a++; } }
+      const m = 16 - popcount(used);
+      const fidx = (s) => popcount(~used & ((1 << s) - 1) & 0xFFFF);
+      if (a === 0) R += p.h[0][t] * cnt[k + 1][m];
+      else if (a === 1) {
+        const ho = p.h[0][t] === 1 ? 0 : 1, opt = (fidx(sq[0]) * 2 + ow[0]) * 2 + ho;
+        R += 3 * cnt[k + 1][m] + opt * cnt[k + 1][m - 1]; used |= 1 << sq[0];
+      } else {
+        const i = fidx(sq[0]), j = fidx(sq[1]), opt = (j * (j - 1) / 2 + i) * 4 + ow[0] * 2 + ow[1];
+        R += 3 * cnt[k + 1][m] + 4 * m * cnt[k + 1][m - 1] + opt * cnt[k + 1][m - 2]; used |= (1 << sq[0]) | (1 << sq[1]);
+      }
+    }
+    return R;
+  }
+  function unrank(R) {
+    const p = newPos(); const gi = Math.floor(R / cnt[0][14]); let rem = R % cnt[0][14];
+    const g0m = Math.floor(gi / 15), r = gi % 15, g0 = (g0m >> 1) * 4 + (g0m & 1), g1 = r + (r >= g0 ? 1 : 0);
+    p.b[g0] = G; p.b[g1] = G | 8; let used = (1 << g0) | (1 << g1);
+    for (let k = 0; k < K; k++) {
+      const t = types[k], m = 16 - popcount(used);
+      const base1 = 3 * cnt[k + 1][m], base2 = base1 + (m >= 1 ? 4 * m * cnt[k + 1][m - 1] : 0);
+      if (rem < base1) { const c = cnt[k + 1][m], h0 = Math.floor(rem / c); rem %= c; p.h[0][t] = h0; p.h[1][t] = 2 - h0; }
+      else if (rem < base2) {
+        rem -= base1; const c = cnt[k + 1][m - 1], opt = Math.floor(rem / c); rem %= c;
+        const ho = opt & 1, o = (opt >> 1) & 1, sqi = Math.floor(opt / 4), s = selectFree(used, sqi);
+        p.b[s] = t | (o << 3); p.h[ho][t] = 1; used |= 1 << s;
+      } else {
+        rem -= base2; const c = cnt[k + 1][m - 2], opt = Math.floor(rem / c); rem %= c;
+        const oo = opt & 3, pr = Math.floor(opt / 4); let j = 1; while ((j + 1) * j / 2 <= pr) j++;
+        const i = pr - j * (j - 1) / 2, si = selectFree(used, i), sj = selectFree(used, j);
+        p.b[si] = t | ((oo >> 1) << 3); p.b[sj] = t | ((oo & 1) << 3); used |= (1 << si) | (1 << sj);
+      }
+    }
+    return p;
+  }
+  const rankCanon = (p) => (needsMirror(p) ? rankPos(mirrorPos(p)) : rankPos(p));
+  return { mask, total, rankPos, rankCanon, unrank, needsMirror };
+}
+
+// ---------------------------------------------------------------- move generation
+function targetMask(b, s, type) {           // squares reachable by a piece of 'type' standing on s
+  const x = s & 3, y = s >> 2; let m = 0;
+  const add = (tx, ty) => { m |= 1 << (ty * 4 + tx); };
+  const emp = (tx, ty) => b[ty * 4 + tx] === 0;
+  if (type === G) {
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+      if (!dx && !dy) continue;
+      const tx = x + dx, ty = y + dy; if (!inb(tx, ty)) continue;
+      if (dx && dy && !(emp(x + dx, y) || emp(x, y + dy))) continue;   // diagonal needs one empty orthogonal square
+      add(tx, ty);
+    }
+  } else if (type === J) {
+    if (inb(x, y + 1)) add(x, y + 1);
+    for (const dx of [-1, 1]) for (const dy of [-1, 1]) if (inb(x + dx, y + dy)) add(x + dx, y + dy);
+  } else if (type === D) {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inb(x + dx, y + dy)) add(x + dx, y + dy);
+  } else {
+    if (inb(x, y + 1)) add(x, y + 1);
+    for (const dx of [-1, 1]) for (let tx = x + dx; inb(tx, y); tx += dx) { add(tx, y); if (!emp(tx, y)) break; }
+  }
+  return m;
+}
+// Every legal move for the player to move (including captures of the opposing General and suicidal captures of
+// their own), in the same order as tb.cpp: pieces by square, targets ascending, then drops by type and square.
+function legalMoves(p) {
+  const out = [];
+  for (let i = 0; i < 16; i++) {
+    const pc = p.b[i]; if (!pc || ownerOf(pc) !== 0) continue;
+    const m = targetMask(p.b, i, typeOf(pc));
+    for (let t = 0; t < 16; t++) if ((m >> t) & 1) out.push({ from: i, to: t, type: typeOf(pc), cap: p.b[t] });
+  }
+  for (let t = J; t <= P; t++) if (p.h[0][t]) for (let s = 0; s < 16; s++) if (!p.b[s]) out.push({ from: -1, to: s, type: t, cap: 0 });
+  return out;
+}
+const capturesGeneral = (m) => m.cap !== 0 && typeOf(m.cap) === G;
+const capturesOpposingGeneral = (m) => m.cap === (G | 8);
+function canCaptureGeneral(p) { return legalMoves(p).some(capturesOpposingGeneral); }
+function applyMove(p, m) {                  // child position, seen by the next mover (not for General captures)
+  const q = clonePos(p);
+  if (m.from >= 0) { q.b[m.to] = p.b[m.from]; q.b[m.from] = 0; if (m.cap) q.h[0][typeOf(m.cap)]++; }
+  else { q.b[m.to] = m.type; q.h[0][m.type]--; }
+  return flipPos(q);
+}
+
+// ---------------------------------------------------------------- notation
+const NAMES = ' GJDP';
+const otherSide = (s) => (s === 'f' ? 'o' : 'f');
+function squareName(sq, side) { const a = side === 'f' ? sq : 15 - sq; return String.fromCharCode(97 + (a & 3)) + String(1 + (a >> 2)); }
+function moveShort(m, side) {
+  if (m.from < 0) return NAMES[m.type] + '@' + squareName(m.to, side);
+  return NAMES[m.type] + squareName(m.from, side) + (m.cap ? 'x' : '-') + squareName(m.to, side);
+}
+function moveText(m, side) {
+  let s = moveShort(m, side);
+  if (m.cap && typeOf(m.cap) !== G) s += ' (takes ' + (ownerOf(m.cap) ? 'enemy ' : 'own ') + NAMES[typeOf(m.cap)] + ')';
+  return s;
+}
+// Fixed-frame view for a UI: 16 cells (index = (rank-1)*4 + file) of {type, owner:'f'|'o'} or null, plus hands.
+function toAbsolute(p, side) {
+  const f = side === 'f' ? p : flipPos(p);
+  const cells = [];
+  for (let i = 0; i < 16; i++) { const c = f.b[i]; cells.push(c ? { type: NAMES[typeOf(c)], owner: ownerOf(c) ? 'o' : 'f' } : null); }
+  const hand = (o) => { const a = []; for (let t = J; t <= P; t++) for (let k = 0; k < f.h[o][t]; k++) a.push(NAMES[t]); return a; };
+  return { cells, handF: hand(0), handO: hand(1) };
+}
+function validateCounts(f, mask) {                 // f = position in the fixed frame (owner 0 = f); throws with a readable message
+  const c = [0, 1, 2, 3, 4].map(() => [0, 0]);
+  for (let i = 0; i < 16; i++) if (f.b[i]) c[typeOf(f.b[i])][ownerOf(f.b[i])]++;
+  for (let o = 0; o < 2; o++) for (let t = J; t <= P; t++) c[t][o] += f.h[o][t];
+  if (c[G][0] !== 1 || c[G][1] !== 1) throw new Error('each side needs exactly one General on the board');
+  for (let t = J; t <= P; t++) {
+    const present = mask.includes('GJDP'[t - 1]);
+    if (c[t][0] + c[t][1] !== (present ? 2 : 0)) throw new Error(`this table has ${present ? 'exactly two' : 'no'} ${NAMES[t]} pieces in total (board + hands)`);
+  }
+}
+// Build a position from your own UI state. cells: 16 entries, index = (rank-1)*4 + file (a1 = 0, b1 = 1, ..., d4 = 15),
+// each null or {type: 'G'|'J'|'D'|'P', owner: 'f'|'o'}; handF / handO: arrays of 'J'|'D'|'P'. side = who moves.
+// Throws an Error with a readable message if the position is not valid for this table.
+function fromAbsolute({ cells, handF = [], handO = [] }, side = 'f', mask = 'GJDP') {
+  if (!cells || cells.length !== 16) throw new Error('cells must have 16 entries');
+  const f = newPos(), TY = { G, J, D, P };
+  cells.forEach((c, i) => {
+    if (!c) return;
+    const ty = TY[c.type]; if (!ty || (c.owner !== 'f' && c.owner !== 'o')) throw new Error(`bad piece on square ${squareName(i, 'f')}`);
+    f.b[i] = ty | (c.owner === 'o' ? 8 : 0);
+  });
+  for (const [o, hand] of [[0, handF], [1, handO]]) for (const l of hand) {
+    const ty = TY[l]; if (!ty || ty === G) throw new Error(`bad hand piece '${l}' (only J, D, P can be in hand)`); f.h[o][ty]++;
+  }
+  if (side !== 'f' && side !== 'o') throw new Error("side must be 'f' or 'o'");
+  validateCounts(f, mask);
+  return { pos: side === 'f' ? f : flipPos(f), side };
+}
+// The text format below, for sharing / permalinks. parsePosition(positionToText(p, s)) gives p back.
+function positionToText(pos, side) {
+  const f = side === 'f' ? pos : flipPos(pos), rows = [];
+  for (let y = 3; y >= 0; y--) {
+    const r = []; for (let x = 0; x < 4; x++) { const c = f.b[y * 4 + x]; r.push(c ? NAMES[typeOf(c)] + (ownerOf(c) ? 'o' : 'f') : '.'); }
+    rows.push(r.join(' '));
+  }
+  const hand = (o) => { const a = []; for (let t = J; t <= P; t++) for (let k = 0; k < f.h[o][t]; k++) a.push(NAMES[t]); return a.join(' '); };
+  return `${rows.join('\n')}\nhand f: ${hand(0)}\nhand o: ${hand(1)}\nturn ${side}\n`;
+}
+
+// Text format shared with tb.cpp: 4 rows top first, tokens like Gf Jo . ; optional "hand f: J D", "turn o", or "start".
+function parsePosition(text, mask = 'GJDP') {
+  const f = newPos(); let side = 'f'; const rows = []; let isStart = false;
+  const split = (l) => l.replace(/[:,]/g, ' ').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  for (let line of text.split(/\r?\n/)) {
+    const hash = line.indexOf('#'); if (hash >= 0) line = line.slice(0, hash);
+    const t = split(line); if (!t.length) continue;
+    if (t[0] === 'start') { const s = startPos(mask); f.b.set(s.b); isStart = true; continue; }
+    if (t[0] === 'turn') { if (t.length < 2 || (t[1] !== 'f' && t[1] !== 'o')) throw new Error('turn must be f or o'); side = t[1]; continue; }
+    if (t[0] === 'hand') {
+      if (t.length < 2 || (t[1] !== 'f' && t[1] !== 'o')) throw new Error("hand line must look like 'hand f: J D'");
+      const o = t[1] === 'o' ? 1 : 0;
+      for (const w of t.slice(2)) { const ty = { j: J, d: D, p: P }[w]; if (!ty) throw new Error(`bad hand piece '${w}' (only J, D, P can be in hand)`); f.h[o][ty]++; }
+      continue;
+    }
+    rows.push(t);
+  }
+  if (!isStart) {
+    if (rows.length !== 4) throw new Error("need exactly 4 board rows (top row first) or the word 'start'");
+    rows.forEach((row, r) => {
+      if (row.length !== 4) throw new Error('each board row needs 4 squares');
+      row.forEach((tok, x) => {
+        const w = tok.replace(/_/g, ''); if (['.', 'e', '-', 'empty'].includes(w)) return;
+        const ty = { g: G, j: J, d: D, p: P }[w[0]];
+        if (w.length !== 2 || !ty || (w[1] !== 'f' && w[1] !== 'o')) throw new Error(`bad square '${tok}'`);
+        f.b[(3 - r) * 4 + x] = ty | (w[1] === 'o' ? 8 : 0);
+      });
+    });
+  }
+  validateCounts(f, mask);
+  return { pos: side === 'f' ? f : flipPos(f), side };
+}
+
+
+// ---------------------------------------------------------------- 20-digit position code
+// Digits 1-16: squares a1,b1,c1,d1, a2,...,d4 (index = (rank-1)*4+file): 0 empty, 1-4 = G/J/D/P of the player who moves
+// first ('f', bottom), 5-8 = G/J/D/P of the player who moves second ('o', top). Digits 17-19: number of J, D, P in the
+// hand of the first player (0-2). Digit 20: 0 = the first player is to move, 1 = the second player is to move.
+// The second player's hand is not written: it is whatever is left of the two pieces of each type. Example, the start:
+// "43210000000056780000". The code is a string (leading zeros matter, and 20 digits exceed exact JS numbers).
+
+// Checks a code without throwing: {legal, error (first problem or null), errors (all problems), pos, side}.
+// 'legal' means the code describes a position the tablebase covers: well-formed, one General per side, and no more than two
+// of each of J, D, P in total once the second player's hand is filled in (pieces of a type absent from 'mask' must be 0).
+// Positions the players could never reach in a real game are NOT rejected (the table solves every arrangement).
+function checkCode(code, mask = 'GJDP') {
+  const fail = (...errors) => ({ legal: false, error: errors[0], errors, pos: null, side: null });
+  if (typeof code !== 'string') return fail('the code must be a string of 20 digits (not a number: leading zeros matter)');
+  const s = code.trim();
+  if (!/^[0-9]{20}$/.test(s)) return fail(`the code must be exactly 20 digits (got ${s.length} characters${/^[0-9]*$/.test(s) ? '' : ', and some are not digits'})`);
+  const d = [...s].map(Number), has = (t) => mask.includes('GJDP'[t - 1]), errors = [];
+  const f = newPos(), cnt = [0, 1, 2, 3, 4].map(() => [0, 0]);
+  for (let i = 0; i < 16; i++) {
+    const v = d[i], sq = squareName(i, 'f'); if (v === 0) continue;
+    if (v > 8) { errors.push(`square ${sq}: digit ${v} is not in 0-8`); continue; }
+    const owner = v > 4 ? 1 : 0, ty = v - 4 * owner;
+    if (!has(ty)) { errors.push(`square ${sq}: there is no ${NAMES[ty]} in a ${mask} game`); continue; }
+    f.b[i] = ty | (owner << 3); cnt[ty][owner]++;
+  }
+  for (let t = J; t <= P; t++) {
+    const h = d[14 + t];                                   // digits 17, 18, 19 for J, D, P
+    if (h > 2) { errors.push(`hand digit for ${NAMES[t]} is ${h}; it must be 0, 1 or 2`); continue; }
+    if (h && !has(t)) { errors.push(`the first player's hand holds a ${NAMES[t]}, which does not exist in a ${mask} game`); continue; }
+    f.h[0][t] = h;
+  }
+  if (d[19] > 1) errors.push(`the last digit is ${d[19]}; it must be 0 (first player to move) or 1 (second player to move)`);
+  for (const o of [0, 1]) if (cnt[G][o] !== 1) errors.push(`the ${o ? 'second' : 'first'} player needs exactly one General (digit ${o ? 5 : 1}) on the board, found ${cnt[G][o]}`);
+  for (let t = J; t <= P; t++) {
+    const total = has(t) ? 2 : 0, used = cnt[t][0] + cnt[t][1] + f.h[0][t];
+    if (used > total) errors.push(`too many ${NAMES[t]}: ${cnt[t][0] + cnt[t][1]} on the board plus ${f.h[0][t]} in the first player's hand is more than ${total}`);
+    else f.h[1][t] = total - used;                          // the rest is in the second player's hand
+  }
+  if (errors.length) return fail(...errors);
+  const side = d[19] === 0 ? 'f' : 'o';
+  return { legal: true, error: null, errors: [], pos: side === 'f' ? f : flipPos(f), side };
+}
+function decodeCode(code, mask = 'GJDP') {            // -> { pos, side }; throws an Error describing the problem
+  const r = checkCode(code, mask); if (!r.legal) throw new Error(r.error);
+  return { pos: r.pos, side: r.side };
+}
+function encodeCode(pos, side, mask = 'GJDP') {       // (pos, side) -> 20-digit string
+  const f = side === 'f' ? pos : flipPos(pos); let s = '';
+  for (let i = 0; i < 16; i++) { const c = f.b[i]; s += c ? typeOf(c) + 4 * ownerOf(c) : 0; }
+  for (let t = J; t <= P; t++) s += f.h[0][t];
+  s += side === 'f' ? '0' : '1';
+  const r = checkCode(s, mask); if (!r.legal) throw new Error('this position cannot be encoded: ' + r.error);
+  return s;
+}
+const codeToText = (code, mask = 'GJDP') => { const { pos, side } = decodeCode(code, mask); return positionToText(pos, side); };
+const textToCode = (text, mask = 'GJDP') => { const { pos, side } = parsePosition(text, mask); return encodeCode(pos, side, mask); };
+// Rank = the table index (canonical: it ignores left-right mirroring and which player is which). 'table' is a ChunkedTable
+// or a ranker from makeRanker(). All codes of equivalent positions (mirror images, colour-swapped) give the same rank.
+function codeToRank(code, table) {
+  const R = table.ranker || table, { pos } = decodeCode(code, R.mask); return R.rankCanon(pos);
+}
+// The inverse is not unique (a rank stands for a whole family of equivalent positions); this returns the canonical
+// representative: the mover's General on file a or b, and 'side' (default 'f') is the player to move.
+function rankToCode(rank, table, side = 'f') {
+  const R = table.ranker || table;
+  if (!Number.isInteger(rank) || rank < 0 || rank >= R.total) throw new Error(`rank must be an integer in 0..${R.total - 1}`);
+  return encodeCode(R.unrank(rank), side, R.mask);
+}
+const canonicalCode = (code, table) => rankToCode(codeToRank(code, table), table, 'f');
+const sameUpToSymmetry = (a, b, table) => codeToRank(a, table) === codeToRank(b, table);
+
+// ---------------------------------------------------------------- the chunked table
+async function inflateRaw(u8) {
+  if (typeof DecompressionStream !== 'undefined') {
+    const stream = new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  const zlib = await import(/* @vite-ignore */ 'node:zlib');       // very old Node only
+  return new Uint8Array(zlib.inflateRawSync(u8));
+}
+
+// Reads a table packed by pack_tb.py: manifest.json + one small deflate-raw file per chunk, fetched whole (no Range
+// requests), cached in memory. 'fmt' is 'dtm8' (byte per position: 0 draw, odd = win in n plies, even = loss in n
+// plies) or 'wdl2' (2 bits per position: 0 draw, 1 win, 2 loss).
+class ChunkedTable {
+  constructor(baseUrl, { fetchFn = (u) => fetch(u), cacheChunks = 512 } = {}) {
+    this.base = baseUrl.endsWith('/') ? baseUrl : baseUrl + '/';
+    this.fetchFn = fetchFn; this.cacheLimit = cacheChunks; this.cache = new Map(); this.inflight = new Map();
+    this.bytesFetched = 0; this.chunksFetched = 0;
+  }
+  async init() {
+    const r = await this.fetchFn(this.base + 'manifest.json');
+    if (!r.ok) throw new Error(`cannot load manifest (${r.status})`);
+    const m = (this.manifest = await r.json());
+    if (m.magic !== 'G4TB-web' || m.version !== 1) throw new Error('unsupported table manifest');
+    this.fmt = m.format; this.mask = m.mask; this.ranker = makeRanker(m.mask);
+    if (this.ranker.total !== m.total) throw new Error('manifest total does not match this build of the ranking');
+    this.perChunk = 2 ** m.chunkLog2; return this;
+  }
+  chunkUrl(i) { const m = this.manifest; return `${this.base}${String(Math.floor(i / m.filesPerDir)).padStart(3, '0')}/${i}${m.ext}`; }
+  async getChunk(i) {
+    const hit = this.cache.get(i); if (hit) { this.cache.delete(i); this.cache.set(i, hit); return hit; }
+    let pend = this.inflight.get(i);
+    if (!pend) {
+      pend = (async () => {
+        const r = await this.fetchFn(this.chunkUrl(i));
+        if (!r.ok) throw new Error(`chunk ${i} failed (${r.status})`);
+        const buf = new Uint8Array(await r.arrayBuffer()); this.bytesFetched += buf.length; this.chunksFetched++;
+        const data = await inflateRaw(buf);
+        this.cache.set(i, data); while (this.cache.size > this.cacheLimit) this.cache.delete(this.cache.keys().next().value);
+        return data;
+      })().finally(() => this.inflight.delete(i));
+      this.inflight.set(i, pend);
+    }
+    return pend;
+  }
+  rawAt(chunk, rank) {
+    const idx = rank % this.perChunk;
+    return this.fmt === 'dtm8' ? chunk[idx] : (chunk[idx >> 2] >> ((idx & 3) * 2)) & 3;
+  }
+  // Raw table values for many ranks; fetches each needed chunk once, in parallel.
+  async getMany(ranks) {
+    const ids = [...new Set(ranks.map((r) => Math.floor(r / this.perChunk)))];
+    const chunks = new Map(await Promise.all(ids.map(async (i) => [i, await this.getChunk(i)])));
+    return ranks.map((r) => this.rawAt(chunks.get(Math.floor(r / this.perChunk)), r));
+  }
+}
+
+// ---------------------------------------------------------------- analysis
+// An outcome is {kind: +1 win / 0 draw / -1 loss for the side to move, plies: number | null (unknown or draw)}.
+function outcomeOf(fmt, raw) {
+  if (fmt === 'dtm8') return raw === 0 ? { kind: 0, plies: null } : (raw & 1) ? { kind: 1, plies: raw } : { kind: -1, plies: raw };
+  return raw === 0 ? { kind: 0, plies: null } : raw === 1 ? { kind: 1, plies: null } : { kind: -1, plies: null };
+}
+function moveOutcome(child) {                      // outcome of a move, from the mover's side, given the child's outcome
+  const pl = child.plies === null ? null : child.plies + 1;
+  return child.kind === 1 ? { kind: -1, plies: pl } : child.kind === -1 ? { kind: 1, plies: pl } : { kind: 0, plies: null };
+}
+const key = (o) => (o.plies === null ? Infinity : o.plies);
+function compareMoves(a, b) {                      // wins (fastest first), draws, losses (slowest first)
+  if (a.kind !== b.kind) return b.kind - a.kind;
+  if (a.kind === 0) return 0;
+  const x = key(a), y = key(b); if (x === y) return 0;
+  return a.kind === 1 ? (x < y ? -1 : 1) : (x > y ? -1 : 1);
+}
+// Value of 'pos' (mover's view) and all its legal moves with outcomes, best first. 'side' ('f' or 'o') says who is to
+// move and is only used for naming squares. With a 'wdl2' table the depth is only known where it can be derived directly
+// (immediate wins and moves into them); plies is null where unknown.
+async function analyze(table, pos, side = 'f') {
+  const moves = legalMoves(pos), R = table.ranker, other = otherSide(side);
+  const selfWin = moves.some(capturesOpposingGeneral);
+  const items = moves.map((m) => ({ ...m, child: null, kind: 0, plies: null, rank: -1, fixed: null }));
+  for (const it of items) {
+    if (capturesGeneral(it)) { it.fixed = { kind: capturesOpposingGeneral(it) ? 1 : -1, plies: 1 }; continue; }
+    it.child = applyMove(pos, it);
+    if (canCaptureGeneral(it.child)) it.fixed = { kind: -1, plies: 2 };    // child wins at once, so this move loses in 2
+    else it.rank = R.rankCanon(it.child);
+  }
+  const need = items.filter((it) => it.rank >= 0).map((it) => it.rank), selfRank = selfWin ? -1 : R.rankCanon(pos);
+  if (selfRank >= 0) need.push(selfRank);
+  const raws = need.length ? await table.getMany(need) : [];
+  let q = 0;
+  for (const it of items) {
+    const o = it.fixed ?? moveOutcome(outcomeOf(table.fmt, raws[q++]));
+    it.kind = o.kind; it.plies = o.plies;
+  }
+  const value = selfWin ? { kind: 1, plies: 1 } : outcomeOf(table.fmt, raws[q]);
+  value.text = outcomeText(value, side);
+  items.sort(compareMoves);                        // Array.prototype.sort is stable
+  const best = items.length ? items[0] : null;
+  return {
+    side, value, rank: selfRank >= 0 ? selfRank : null,
+    moves: items.map((it, i) => {
+      const isDrop = it.from < 0, cap = it.cap && typeOf(it.cap) !== G ? { type: NAMES[typeOf(it.cap)], owner: ownerOf(it.cap) ? other : side, own: ownerOf(it.cap) === 0 } : null;
+      const o = { kind: it.kind, plies: it.plies };
+      return {
+        index: i + 1, from: it.from, to: it.to, type: it.type, cap: it.cap, kind: it.kind, plies: it.plies,   // raw (mover's view)
+        piece: NAMES[it.type], isDrop, fromSq: isDrop ? null : squareName(it.from, side), toSq: squareName(it.to, side),
+        captured: cap, terminal: capturesGeneral(it) ? (capturesOpposingGeneral(it) ? 'wins' : 'loses') : null,
+        text: moveText(it, side), short: moveShort(it, side), outcome: moveOutcomeText(o), best: compareMoves(it, best) === 0,
+      };
+    }),
+  };
+}
+function moveOutcomeText(o) {
+  if (o.kind === 0) return 'draw';
+  return (o.kind === 1 ? 'wins' : 'loses') + (o.plies === null ? '' : ` in ${o.plies}`);
+}
+// Play one of the moves returned by analyze(). Returns {ended:false, pos, side} for the next position, or
+// {ended:true, winner:'f'|'o', reason} when a General was captured.
+function playMove(pos, side, move) {
+  const other = otherSide(side);
+  if (capturesGeneral(move)) {
+    const wins = capturesOpposingGeneral(move);
+    return { ended: true, winner: wins ? side : other, reason: wins ? `${side} captures the opposing General` : `${side} captured its own General` };
+  }
+  return { ended: false, pos: applyMove(pos, move), side: other };
+}
+// Line of best play (a draw shuffles forever, so it is cut at maxPlies): [{side, move (the analyze() entry)}...]
+async function bestLine(table, pos, side, maxPlies = 60) {
+  const line = []; let ended = null;
+  for (let i = 0; i < maxPlies; i++) {
+    const a = await analyze(table, pos, side), m = a.moves[0];
+    line.push({ side, move: m });
+    const r = playMove(pos, side, m);
+    if (r.ended) { ended = { winner: r.winner, reason: r.reason }; break; }
+    pos = r.pos; side = r.side;
+  }
+  return { line, ended };
+}
+function outcomeText(o, side) {
+  const other = otherSide(side);
+  if (o.kind === 0) return 'draw (neither side can force a win)';
+  const who = o.kind === 1 ? side : other;
+  return `${who} wins` + (o.plies === null ? '' : ` in ${o.plies} plies`);
+}
+
+global.tb = {ChunkedTable, D, G, J, P, analyze, applyMove, bestLine, canCaptureGeneral, canonicalCode, capturesGeneral, capturesOpposingGeneral, checkCode, clonePos, codeToRank, codeToText, decodeCode, encodeCode, flipPos, fromAbsolute, legalMoves, makeRanker, mirrorPos, moveShort, moveText, newPos, otherSide, outcomeText, parsePosition, playMove, posFromArrays, positionToText, rankToCode, sameUpToSymmetry, squareName, startPos, targetMask, textToCode, toAbsolute};
+})(typeof window !== "undefined" ? window : globalThis);
