@@ -10,6 +10,7 @@ const WINSKEY = "ctmwins"; //total games won
 const FASTKEY = "ctmfast"; //fastest win
 const TPTSKEY = "ctmtpts"; //total points ever earned, excluding the current game
 const board = document.getElementById("board");
+const hands = document.getElementById("hands");
 const record = document.getElementById("record");
 const guessesText = document.getElementById("guessesText");
 const scoreText = document.getElementById("scoreText");
@@ -73,19 +74,20 @@ let winning = false;
 let gameover = false;
 let canselect = true;
 let selected = null;
-let sq = [[],[],[],[],[]];
-let pc = [[],[],[],[],[]];
-let hl = [[],[],[],[],[]];
-let bd = [[],[],[],[],[]];
-let tbd = [[],[],[],[],[]]; //temp board
+let sq = [[],[],[],[]];
+let pc = [[],[],[],[]];
+let hl = [[],[],[],[]];
+let hsq = [[],[]];
+let hpc = [[],[]];
+let hhl = [[],[]];
 let tpts = 0; //temp points
 let tmvs = 0; //temp moves
-let clicked = [[],[],[],[],[]];
 let moves = 0;
 let points = 0;
 let gotsave = false;
 let poscode = "43210000000056780000";
-function DigitToSrc(c, reverse=false){
+let reverse = false;
+function DigitToSrc(c){
     if(c=="0")return BLANK;
     let ans = "";
     if(!reverse){
@@ -95,7 +97,7 @@ function DigitToSrc(c, reverse=false){
     let l = ["Fr", "Jr", "Dr", "Pr", "S", "J", "D", "P"];
     return `img/${l[Number(c)-1]}.png`;
 }
-for(let y=0;y<HBD;y++){
+for(let y=0;y<HBD;y++){ //board
     for(let x=0;x<WBD;x++){
         const square = document.createElement("div");
         const bg = document.createElement("img");
@@ -124,7 +126,37 @@ for(let y=0;y<HBD;y++){
         sq[x][HBD-1-y] = square;
         pc[x][HBD-1-y] = piece;
         hl[x][HBD-1-y] = highlight;
-        clicked[x][HBD-1-y] = false;
+    }
+}
+for(let y=0;y<4;y++){ //hands
+    for(let x=0;x<2;x++){
+        const square = document.createElement("div");
+        const bg = document.createElement("img");
+        const piece = document.createElement("img");
+        square.className = "square";
+        square.dataset.x = x;
+        square.dataset.y = HBD-1-y;
+        square.dataset.s = BLANK;
+
+        bg.src = square.dataset.s;
+
+        piece.src = BLANK;
+        piece.className = "piece";
+
+        const highlight = document.createElement("img");
+        highlight.src = BLANK;
+        highlight.className = "piece";
+
+        square.appendChild(bg);
+        square.appendChild(piece);
+        square.appendChild(highlight);
+
+        square.addEventListener("click", ()=>{squareClicked(x, HBD-1-y, true);});
+
+        hands.appendChild(square);
+        hsq[x][HBD-1-y] = square;
+        hpc[x][HBD-1-y] = piece;
+        hhl[x][HBD-1-y] = highlight;
     }
 }
 updateBoard();
@@ -134,16 +166,46 @@ document.addEventListener("click",
         for(let i=0;i<WBD;i++)for(let j=0;j<HBD;j++)if(sq[i][j].contains(e.target))return;
         outsideClicked();
     });
+function hpc1d(n){return hpc[n%2][Math.floor(n/2)];}
+function FlipBoard(){
+    deselectAll();
+    reverse = !reverse;
+    updateBoard();
+    console.log(`board flipped, reverse = ${reverse}`)
+}
 function updateBoard(){
-    for(let i=0;i<WBD;i++)for(let j=0;j<HBD;j++)pc[i][j].src = DigitToSrc(poscode[j*4+i]);
+    let jingH=Number(poscode[16]), diH=Number(poscode[17]), pyeH=Number(poscode[18]);
+    let jingC=2, diC=2, pyeC=2;
+    for(let i=0;i<WBD;i++)for(let j=0;j<HBD;j++){
+        pc[reverse?(3-i):i][reverse?(3-j):j].src = DigitToSrc(poscode[j*4+i]);
+        switch(poscode[j*4+i]){
+            case "2": case "6": jingC--; break;
+            case "3": case "7": diC--; break;
+            case "4": case "8": pyeC--; break;
+        }
+    }
+    for(let i=0;i<8;i++)hpc1d(i).src = BLANK;
+    jingC -= jingH;
+    diC -= diH;
+    pyeC -= pyeH;
+    //console.log(jingH, diH, pyeH);
+    //console.log(jingC, diC, pyeC);
+    let t = reverse ? 7 : 0;
+    for(let i=0;i<jingH;i++,t+=reverse?-1:1)hpc1d(t).src = DigitToSrc("2");
+    for(let i=0;i<diH;i++,t+=reverse?-1:1)hpc1d(t).src = DigitToSrc("3");
+    for(let i=0;i<pyeH;i++,t+=reverse?-1:1)hpc1d(t).src = DigitToSrc("4");
+    t = reverse ? 0 : 7;
+    for(let i=0;i<jingC;i++,t+=reverse?1:-1)hpc1d(t).src = DigitToSrc("6");
+    for(let i=0;i<diC;i++,t+=reverse?1:-1)hpc1d(t).src = DigitToSrc("7");
+    for(let i=0;i<pyeC;i++,t+=reverse?1:-1)hpc1d(t).src = DigitToSrc("8");
 }
 function dotSquare(x, y){
     if(x<0 || x>3 || y<0 || y>3)return;
     hl[x][y].src = DOT;
 }
-function selectSquare(x, y){
+function selectSquare(x, y, hand=false){
     deselectAll();
-    selected = [x,y];
+    selected = [x,y,hand];
     //implement move highlight, must account for reverse feature (switches player view)
 }
 function deselectAll(){
@@ -162,14 +224,14 @@ function movePiece(x, y){
     animateMove(selected[0], selected[1], x, y);
     deselectAll();
 }
-function squareClicked(x, y, save=true){
-    console.log("Clicked square:", String.fromCharCode(97 + x)+(y+1), `(${x}${y})`);
+function squareClicked(x, y, hand=false){
+    console.log("Clicked square:", `${hand?"h":""}`, String.fromCharCode(97 + x)+(y+1), `(${x}${y})`);
     if(!canselect)return;
     if(selected == null){
-        selectSquare(x, y);
+        selectSquare(x, y, hand);
     }
     else{
-        if(x==selected[0] && y==selected[1])deselectAll();
+        if(x==selected[0] && y==selected[1] && hand==selected[2])deselectAll();
         else{
             //move piece or deselect all
         }

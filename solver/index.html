@@ -11,10 +11,19 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css">    <link rel="icon" href="img/favicon.png">
     <link rel="preload" href="sprites/ls.png" as="image">
     <style>
+        .nav-link:hover {
+            cursor: pointer;
+        }
         #board {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
-            width: min(580px, 90vw);
+            width: min(590px, 60vw);
+            margin: 0 auto;
+        }
+        #hands {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            width: min(295px, 30vw);
             margin: 0 auto;
         }
         .ctglogo{
@@ -114,11 +123,11 @@
                         </button>
                         <div class="collapse navbar-collapse" id="navbarSupportedContent">
                             <ul class="navbar-nav ms-auto mb-2 mb-lg-0 h5">
-                                <!-- <li class="nav-item me-2">
-                                    <a class="nav-link intro" href="#introduction"><i class="iconfont icon-intro" style="vertical-align: middle;"></i> Introduction</a>
-                                </li> -->
+                                <li class="nav-item me-2" onclick="FlipBoard()">
+                                    <a class="nav-link"><i class="iconfont" style="vertical-align: middle;"></i><img src="img/flip.svg" style="height: 20px;"> Flip board</a>
+                                </li>
                                 <li class="nav-item dropdown me-2">
-                                    <a class="nav-link lang dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown"
+                                    <a class="nav-link lang dropdown-toggle" role="button" data-bs-toggle="dropdown"
                                         aria-expanded="false"><i class="iconfont icon-language" style="vertical-align: middle"></i> 
                                          Language
                                     </a>
@@ -137,7 +146,7 @@
                                         <li data-lid="3">日本語</li>
                                     </ul>
                                 </li>
-                                <li class="nav-item me-2">
+                                <!-- <li class="nav-item me-2">
                                     <a class="nav-link" id="navSteamLink" href="#" target="_blank">
                                         <img src="./pictures/icon/steam.ico" style="width: 24px; vertical-align: middle;" alt=""></i></a>
                                         </a>
@@ -161,7 +170,7 @@
                                     <a class="nav-link" id="ctgLink" href="#" target="_blank">
                                         <img src="./sprites/ctgicon.png" style="width: 24px; vertical-align: middle;" alt=""></i></a>
                                         </a>
-                                </li>
+                                </li> -->
                             </ul>
                         </div>
                     </div>
@@ -247,37 +256,13 @@
                 <div class="row justify-content-center">
                     <div class="container">
                         <div class="row align-items-start">
-
-                            <!-- Left content -->
-                            <div class="col-xl-3 col-12 order-xl-1 order-1">
-                            <div class="p-3">
-                                <img class="ctglogo" src="sprites/ctm.png">
-                                <p id="dateText" style="margin: 0;"></p>
-                                <i class="bi bi-question-circle fs-5"
-                                    role="button"
-                                    data-bs-toggle="modal"
-                                    data-bs-target="#helpModal"></i>
-                                <i id="statsButton" class="bi bi-bar-chart-line fs-5"
-                                    role="button" onclick="UpdateUI()"
-                                    data-bs-toggle="modal"
-                                    data-bs-target="#statsModal"></i>
-                                <!-- <i id="settingsButton" class="bi bi-gear fs-5"
-                                    role="button"
-                                    data-bs-toggle="modal"
-                                    data-bs-target="#settingsModal"></i> -->
-                                <i id="restartButton" class="bi bi-arrow-counterclockwise fs-5"
-                                    role="button"
-                                    data-bs-toggle="modal"
-                                    data-bs-target="#restartModal"></i>
-                                <p id="scoreText" style="margin: 0;">Score: 0&nbsp;&nbsp;&nbsp;Moves: 0</p>
-                                <textarea id="winText" rows="4" style="resize: none; width: 100%; display: none;" disabled></textarea>
-                                <button id="copyButton" type="button" style="width: 33%; display: none;" onclick="CopyResult()">Copy</button>
+                            <!-- Hands -->
+                            <div class="col-xl-3 col-4 order-xl-2 order-2 text-center">
+                                <div id="hands"></div>
                             </div>
-                            </div>
-
                             <!-- Board -->
-                            <div class="col-xl-6 col-12 order-xl-2 order-2 text-center">
-                            <div id="board"></div>
+                            <div class="col-xl-6 col-8 order-xl-2 order-2 text-center">
+                                <div id="board"></div>
                             </div>
 
                             <!-- Right content -->
@@ -292,18 +277,11 @@
                 </div>
             </div>
         </section>
-
-        <section class="d-flex text-center mt-2">
+        <!-- <footer class="mt-5 p-3 bg-dark d-flex text-center text-light">
             <div class="container">
-                <b class="fs-2"><a id="getCT" style="color: inherit;" href="https://store.steampowered.com/app/3529380/Carrotour/">Get <img src="pictures/icon/Logo.png" style="height: 1.5em;"> on Steam!</a></b>
+                <p class="align-items-center" style="margin: 0">© 2020-2026 gèn srruài chí</p>
             </div>
-        </section>
-
-        <footer class="mt-5 p-3 bg-dark d-flex text-center text-light">
-            <div class="container">
-                <p class="align-items-center" style="margin: 0">© 2024-2026 Carrotour</p>
-            </div>
-        </footer>
+        </footer> -->
     </div>
 
     <script src="js/bootstrap.bundle.min.js"></script>
