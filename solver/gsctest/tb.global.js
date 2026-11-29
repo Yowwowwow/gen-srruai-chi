@@ -243,23 +243,33 @@ function parsePosition(text, mask = 'GJDP') {
 // The second player's hand is not written: it is whatever is left of the two pieces of each type. Example, the start:
 // "43210000000056780000". The code is a string (leading zeros matter, and 20 digits exceed exact JS numbers).
 
-// Checks a code without throwing: {legal, error (first problem or null), errors (all problems), pos, side}.
-// 'legal' means the code describes a position the tablebase covers: well-formed, one General per side, and no more than two
-// of each of J, D, P in total once the second player's hand is filled in (pieces of a type absent from 'mask' must be 0).
-// Positions the players could never reach in a real game are NOT rejected (the table solves every arrangement).
-function checkCode(code, mask = 'GJDP') {
-  const fail = (...errors) => ({ legal: false, error: errors[0], errors, pos: null, side: null });
+// END POSITIONS: if exactly one General (digit 1 or 5) is missing from the 16 squares, the game is over: that General
+// was captured and lies under another piece. The last digit is then NOT the side to move but the number i (0-6) of the
+// piece the General lies under, counting the pieces on the board in the order a1-d1, a2-d2, a3-d3, a4-d4 from 0. The
+// owner of the missing General loses (whoever captured it); the owner of the piece it is under made the last move.
+//
+// Checks a code without throwing. Returns {legal, error (first problem or null), errors (all problems), ended, pos, side, end}.
+//   normal position: ended false, pos/side = what analyze() takes, end null
+//   end position:    ended true,  pos/side null (nothing to analyse), end = {loser, winner, suicide, capturer:{index, square,
+//                    squareName, type, owner}, cells, handF, handO, underSq, text}
+// 'legal' means the table covers it: well-formed, one General per side (or exactly one missing, see above), no more than
+// two of each of J, D, P in total once the second player's hand is filled in (types absent from 'mask' must be 0).
+// For an end position it is also checked that the piece could really have captured a General on that square (it must have
+// an empty square to come from, by its movement rule); pass {checkCapture: false} to skip that. Positions the players could
+// never reach in an ordinary game are NOT rejected (the table solves every arrangement).
+function checkCode(code, mask = 'GJDP', { checkCapture = true } = {}) {
+  const fail = (...errors) => ({ legal: false, error: errors[0], errors, ended: false, pos: null, side: null, end: null });
   if (typeof code !== 'string') return fail('the code must be a string of 20 digits (not a number: leading zeros matter)');
   const s = code.trim();
   if (!/^[0-9]{20}$/.test(s)) return fail(`the code must be exactly 20 digits (got ${s.length} characters${/^[0-9]*$/.test(s) ? '' : ', and some are not digits'})`);
   const d = [...s].map(Number), has = (t) => mask.includes('GJDP'[t - 1]), errors = [];
-  const f = newPos(), cnt = [0, 1, 2, 3, 4].map(() => [0, 0]);
+  const f = newPos(), cnt = [0, 1, 2, 3, 4].map(() => [0, 0]); let pieces = 0;
   for (let i = 0; i < 16; i++) {
     const v = d[i], sq = squareName(i, 'f'); if (v === 0) continue;
     if (v > 8) { errors.push(`square ${sq}: digit ${v} is not in 0-8`); continue; }
     const owner = v > 4 ? 1 : 0, ty = v - 4 * owner;
     if (!has(ty)) { errors.push(`square ${sq}: there is no ${NAMES[ty]} in a ${mask} game`); continue; }
-    f.b[i] = ty | (owner << 3); cnt[ty][owner]++;
+    f.b[i] = ty | (owner << 3); cnt[ty][owner]++; pieces++;
   }
   for (let t = J; t <= P; t++) {
     const h = d[14 + t];                                   // digits 17, 18, 19 for J, D, P
@@ -267,20 +277,71 @@ function checkCode(code, mask = 'GJDP') {
     if (h && !has(t)) { errors.push(`the first player's hand holds a ${NAMES[t]}, which does not exist in a ${mask} game`); continue; }
     f.h[0][t] = h;
   }
-  if (d[19] > 1) errors.push(`the last digit is ${d[19]}; it must be 0 (first player to move) or 1 (second player to move)`);
-  for (const o of [0, 1]) if (cnt[G][o] !== 1) errors.push(`the ${o ? 'second' : 'first'} player needs exactly one General (digit ${o ? 5 : 1}) on the board, found ${cnt[G][o]}`);
+  const generals = cnt[G][0] + cnt[G][1], ended = generals === 1 && cnt[G][0] <= 1 && cnt[G][1] <= 1;
+  for (const o of [0, 1]) if (cnt[G][o] > 1) errors.push(`the ${o ? 'second' : 'first'} player has ${cnt[G][o]} Generals (digit ${o ? 5 : 1}); at most one is allowed`);
+  if (generals === 0) errors.push('both Generals are missing: only one can have been captured (the game ends at the first capture)');
+  const last = d[19];
+  if (!ended) {
+    if (generals === 2 && last > 1) errors.push(`the last digit is ${last}; it must be 0 (first player to move) or 1 (second player to move)`);
+  } else if (last >= pieces) {
+    errors.push(`the last digit is ${last}: an end position needs the number (counting from 0) of the piece the captured General lies under, but only ${pieces} pieces are on the board`);
+  }
   for (let t = J; t <= P; t++) {
     const total = has(t) ? 2 : 0, used = cnt[t][0] + cnt[t][1] + f.h[0][t];
     if (used > total) errors.push(`too many ${NAMES[t]}: ${cnt[t][0] + cnt[t][1]} on the board plus ${f.h[0][t]} in the first player's hand is more than ${total}`);
     else f.h[1][t] = total - used;                          // the rest is in the second player's hand
   }
   if (errors.length) return fail(...errors);
-  const side = d[19] === 0 ? 'f' : 'o';
-  return { legal: true, error: null, errors: [], pos: side === 'f' ? f : flipPos(f), side };
+  if (!ended) {
+    const side = last === 0 ? 'f' : 'o';
+    return { legal: true, error: null, errors: [], ended: false, pos: side === 'f' ? f : flipPos(f), side, end: null };
+  }
+  // ---- end position
+  let t = -1, k = last; for (let i = 0; i < 16; i++) if (f.b[i] && k-- === 0) { t = i; break; }
+  const cap = f.b[t], capType = typeOf(cap), capOwner = ownerOf(cap) ? 'o' : 'f', loser = cnt[G][0] === 0 ? 'f' : 'o', winner = otherSide(loser);
+  if (checkCapture) {                                       // could this piece have captured a General on square t?
+    const mv = capOwner === 'f' ? f : flipPos(f), tt = capOwner === 'f' ? t : 15 - t; let possible = false;
+    for (let s0 = 0; s0 < 16 && !possible; s0++) {
+      if (mv.b[s0]) continue;                               // it came from a square that is empty now
+      const bp = Uint8Array.from(mv.b); bp[s0] = capType; bp[tt] = 9;      // piece back on s0, a General (any) on its target
+      if ((targetMask(bp, s0, capType) >> tt) & 1) possible = true;
+    }
+    if (!possible) return fail(`the ${NAMES[capType]} on ${squareName(t, 'f')} could not have captured a General there: it has no empty square to come from`);
+  }
+  const abs = toAbsolute(f, 'f');
+  const end = { loser, winner, suicide: capOwner === loser, capturer: { index: last, square: t, squareName: squareName(t, 'f'), type: NAMES[capType], owner: capOwner },
+                cells: abs.cells, handF: abs.handF, handO: abs.handO, underSq: t };
+  end.text = `${winner} wins: ${loser}'s General was captured by ${capOwner === loser ? 'its own' : "the opponent's"} ${NAMES[capType]} on ${end.capturer.squareName}`;
+  return { legal: true, error: null, errors: [], ended: true, pos: null, side: null, end };
 }
 function decodeCode(code, mask = 'GJDP') {            // -> { pos, side }; throws an Error describing the problem
   const r = checkCode(code, mask); if (!r.legal) throw new Error(r.error);
+  if (r.ended) throw new Error(`this code is an end position (game over): ${r.end.text}. Use decodeEnd() for those.`);
   return { pos: r.pos, side: r.side };
+}
+function decodeEnd(code, mask = 'GJDP') {             // end position -> the 'end' object described above
+  const r = checkCode(code, mask); if (!r.legal) throw new Error(r.error);
+  if (!r.ended) throw new Error('this code is an ordinary position, not an end position'); return r.end;
+}
+const isEndCode = (code, mask = 'GJDP') => { const r = checkCode(code, mask); return r.legal && r.ended; };
+const parseSquare = (q) => { if (Number.isInteger(q) && q >= 0 && q < 16) return q; const m = /^([a-d])([1-4])$/i.exec(String(q)); if (!m) throw new Error(`bad square '${q}'`); return (m[2] - 1) * 4 + m[1].toLowerCase().charCodeAt(0) - 97; };
+// Build the code of an end position. 'end' = { cells, handF, handO, underSq } (underSq: 0-15 or 'c3'; the square of the
+// capturing piece) as returned by decodeEnd() or by playMove(); the captured General is simply absent from 'cells'.
+function encodeEnd(end, mask = 'GJDP') {
+  const t = parseSquare(end.underSq ?? end.capturer?.square);
+  if (!end.cells || end.cells.length !== 16) throw new Error('cells must have 16 entries');
+  if (!end.cells[t]) throw new Error('there is no piece on the square the General is under');
+  const TY = { G: 1, J: 2, D: 3, P: 4 }; let s = '', before = 0, gens = 0;
+  end.cells.forEach((c, i) => {
+    if (!c) { s += '0'; return; }
+    if (c.type === 'G') gens++;
+    s += TY[c.type] + 4 * (c.owner === 'o' ? 1 : 0); if (i < t) before++;
+  });
+  if (gens !== 1) throw new Error('an end position has exactly one General on the board (the captured one is under another piece)');
+  const cntH = (hand, ty) => hand.filter((x) => x === ty).length;
+  s += cntH(end.handF ?? [], 'J') + '' + cntH(end.handF ?? [], 'D') + cntH(end.handF ?? [], 'P') + before;
+  const r = checkCode(s, mask); if (!r.legal) throw new Error('this end position cannot be encoded: ' + r.error);
+  return s;
 }
 function encodeCode(pos, side, mask = 'GJDP') {       // (pos, side) -> 20-digit string
   const f = side === 'f' ? pos : flipPos(pos); let s = '';
@@ -426,11 +487,16 @@ function moveOutcomeText(o) {
 }
 // Play one of the moves returned by analyze(). Returns {ended:false, pos, side} for the next position, or
 // {ended:true, winner:'f'|'o', reason} when a General was captured.
-function playMove(pos, side, move) {
+function playMove(pos, side, move, mask = 'GJDP') {
   const other = otherSide(side);
   if (capturesGeneral(move)) {
     const wins = capturesOpposingGeneral(move);
-    return { ended: true, winner: wins ? side : other, reason: wins ? `${side} captures the opposing General` : `${side} captured its own General` };
+    const q = clonePos(pos); q.b[move.to] = q.b[move.from]; q.b[move.from] = 0;     // the General stays under the capturing piece
+    const abs = toAbsolute(q, side);
+    const end = { cells: abs.cells, handF: abs.handF, handO: abs.handO, underSq: side === 'f' ? move.to : 15 - move.to,
+                  loser: wins ? other : side, winner: wins ? side : other, suicide: !wins };
+    try { end.code = encodeEnd(end, mask); } catch (e) { end.code = null; end.codeError = e.message; }   // the 20-digit end-position code
+    return { ended: true, winner: end.winner, reason: wins ? `${side} captures the opposing General` : `${side} captured its own General`, end };
   }
   return { ended: false, pos: applyMove(pos, move), side: other };
 }
@@ -440,8 +506,8 @@ async function bestLine(table, pos, side, maxPlies = 60) {
   for (let i = 0; i < maxPlies; i++) {
     const a = await analyze(table, pos, side), m = a.moves[0];
     line.push({ side, move: m });
-    const r = playMove(pos, side, m);
-    if (r.ended) { ended = { winner: r.winner, reason: r.reason }; break; }
+    const r = playMove(pos, side, m, table.mask);
+    if (r.ended) { ended = { winner: r.winner, reason: r.reason, end: r.end }; break; }
     pos = r.pos; side = r.side;
   }
   return { line, ended };
@@ -453,5 +519,5 @@ function outcomeText(o, side) {
   return `${who} wins` + (o.plies === null ? '' : ` in ${o.plies} plies`);
 }
 
-global.tb = {ChunkedTable, D, G, J, P, analyze, applyMove, bestLine, canCaptureGeneral, canonicalCode, capturesGeneral, capturesOpposingGeneral, checkCode, clonePos, codeToRank, codeToText, decodeCode, encodeCode, flipPos, fromAbsolute, legalMoves, makeRanker, mirrorPos, moveShort, moveText, newPos, otherSide, outcomeText, parsePosition, playMove, posFromArrays, positionToText, rankToCode, sameUpToSymmetry, squareName, startPos, targetMask, textToCode, toAbsolute};
+global.tb = {ChunkedTable, D, G, J, P, analyze, applyMove, bestLine, canCaptureGeneral, canonicalCode, capturesGeneral, capturesOpposingGeneral, checkCode, clonePos, codeToRank, codeToText, decodeCode, decodeEnd, encodeCode, encodeEnd, flipPos, fromAbsolute, isEndCode, legalMoves, makeRanker, mirrorPos, moveShort, moveText, newPos, otherSide, outcomeText, parsePosition, playMove, posFromArrays, positionToText, rankToCode, sameUpToSymmetry, squareName, startPos, targetMask, textToCode, toAbsolute};
 })(typeof window !== "undefined" ? window : globalThis);

@@ -85,3 +85,23 @@ millisecond. Wins in 1 and moves into them are computed without any download.
   or one step forward. Forward is up for f and down for o. Any piece may capture any non-General piece, including your own;
   captured pieces go to the capturer's hand and can be dropped on any empty square. Capturing a General ends the game
   (capturing your own General loses). There is no promotion and no check rule.
+
+## 7. The 20-digit position code, including end positions
+`checkCode(code, mask)` never throws and returns `{legal, error, errors, ended, pos, side, end}`; `decodeCode` / `encodeCode`
+convert ordinary positions to and from `(pos, side)`.
+
+Digits 1-16: squares a1-d1, a2-d2, a3-d3, a4-d4 (0 empty, 1-4 = G/J/D/P of the first player, 5-8 = G/J/D/P of the second);
+17-19: number of J/D/P in the first player's hand; 20: who moves (0 first, 1 second). The second player's hand is implied.
+
+End positions: if exactly one General (digit 1 or 5) is missing from the 16 squares, the game is over and the last digit is the
+number (0-6, counted from 0 over the pieces on the board in the order a1-d1, a2-d2, ...) of the piece the captured General lies under.
+- `checkCode(code)` then returns `ended: true`, `pos: null`, `side: null` (there is nothing to analyse; **check `r.ended` before
+  passing `r.pos` to `analyze`**) and `r.end = { loser, winner, suicide, capturer: {index, square, squareName, type, owner}, cells,
+  handF, handO, underSq, text }`. The owner of the missing General loses, whoever captured it; `capturer.owner` made the last move;
+  `suicide` is true if a player captured their own General.
+- It is checked that the capturing piece could really have captured there (it needs an empty square to come from under its movement rule);
+  `checkCode(code, mask, { checkCapture: false })` skips that check.
+- `decodeCode` throws for end codes (with a message saying so); use `decodeEnd(code)` (throws if the code is not an end position),
+  `isEndCode(code)`, and `encodeEnd({cells, handF, handO, underSq}, mask)` (`underSq` = 0-15 or 'c3'; the captured General is simply absent from `cells`).
+- `playMove(pos, side, move, table.mask)` returns, for a General capture, `{ended: true, winner, reason, end}` where `end` has the same fields
+  as above plus `end.code`, the 20-digit code of the final position. `bestLine(...).ended.end` has it too.

@@ -48,7 +48,7 @@ const ANIMALS = [RABBIT,CAT,FROG,HORSE,ELEPHANT,DOG,CAMEL,ZEBRA,GECKO];
 const FOOD = [CARROT,SCARR,GCARR];
 const POSSIBLEOBJ = [RABBIT,CAT,FROG,HORSE,ELEPHANT,DOG,CAMEL,ZEBRA,GECKO,MONSTER,CARROT,SCARR,GCARR];
 const CHARR = [ROCK,RABBIT,FROG,CAT,DOG,HORSE,CAMEL,ELEPHANT,GIRAFFE,ZEBRA,MONSTER]
-const FRAME = "sprites/selected.png";
+const FRAME = "img/frame.png";
 const RCIRCLE = "sprites/redcircle.png";
 const EMJ = {"sprites/carrot.png":"🥕","sprites/monster.png":"👾","sprites/rock.png":"🪨","sprites/rabbit.png":"🐰","sprites/frog.png":"🐸","sprites/cat.png":"🐱","sprites/dog.png":"🐶","sprites/horse.png":"🐴","sprites/camel.png":"🐫","sprites/elephant.png":"🐘","sprites/giraffe.png":"🦒","sprites/zebra.png":"🦓"}
 const EN_month = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -74,7 +74,9 @@ let winning = false;
 let gameover = false;
 let canselect = true;
 let selected = null;
+let candidates = [[null,null,null,null],[null,null,null,null],[null,null,null,null],[null,null,null,null]];
 let sq = [[],[],[],[]];
+let bg = [[],[],[],[]];
 let pc = [[],[],[],[]];
 let hl = [[],[],[],[]];
 let hsq = [[],[]];
@@ -103,14 +105,14 @@ function DigitToSrc(c){
 for(let y=0;y<HBD;y++){ //board
     for(let x=0;x<WBD;x++){
         const square = document.createElement("div");
-        const bg = document.createElement("img");
+        const tbg = document.createElement("img");
         const piece = document.createElement("img");
         square.className = "square";
         square.dataset.x = x;
         square.dataset.y = HBD-1-y;
         square.dataset.s = (x==3&&y==3) ? "img/brc.png" : ((x==0&&y==0) ? "img/tlc.png" : "img/blank.png");
 
-        bg.src = square.dataset.s;
+        tbg.src = square.dataset.s;
 
         piece.src = BLANK;
         piece.className = "piece";
@@ -119,7 +121,7 @@ for(let y=0;y<HBD;y++){ //board
         highlight.src = BLANK;
         highlight.className = "piece";
 
-        square.appendChild(bg);
+        square.appendChild(tbg);
         square.appendChild(piece);
         square.appendChild(highlight);
 
@@ -127,6 +129,7 @@ for(let y=0;y<HBD;y++){ //board
 
         board.appendChild(square);
         sq[x][HBD-1-y] = square;
+        bg[x][HBD-1-y] = tbg;
         pc[x][HBD-1-y] = piece;
         hl[x][HBD-1-y] = highlight;
     }
@@ -167,6 +170,7 @@ UpdateUI();
 document.addEventListener("click",
     (e)=>{
         for(let i=0;i<WBD;i++)for(let j=0;j<HBD;j++)if(sq[i][j].contains(e.target))return;
+        for(let i=0;i<2;i++)for(let j=0;j<4;j++)if(hsq[i][j].contains(e.target))return;
         outsideClicked();
     });
 function hpc1d(n){return hpc[n%2][Math.floor(n/2)];}
@@ -177,44 +181,96 @@ function FlipBoard(){
     console.log(`board flipped, reverse = ${reverse}`)
 }
 function updateBoard(){
-    let jingH=Number(poscode[16]), diH=Number(poscode[17]), pyeH=Number(poscode[18]);
-    let jingC=2, diC=2, pyeC=2;
+    let jing1=Number(poscode[16]), di1=Number(poscode[17]), pye1=Number(poscode[18]);
+    let jing2=2, di2=2, pye2=2;
     for(let i=0;i<WBD;i++)for(let j=0;j<HBD;j++){
+        bg[i][j].src = BLANK;
         pc[reverse?(3-i):i][reverse?(3-j):j].src = DigitToSrc(poscode[j*4+i]);
         switch(poscode[j*4+i]){
-            case "2": case "6": jingC--; break;
-            case "3": case "7": diC--; break;
-            case "4": case "8": pyeC--; break;
+            case "2": case "6": jing2--; break;
+            case "3": case "7": di2--; break;
+            case "4": case "8": pye2--; break;
         }
     }
+    let check = tb.checkCode(poscode);
+    if(check.ended){
+        let i = check.end.underSq;
+        if(reverse)i = 15-i;
+        bg[i%4][Math.floor(i/4)].src = DigitToSrc(check.end.loser=="o"?"5":"1");
+    }
     for(let i=0;i<8;i++)hpc1d(i).src = BLANK;
-    jingC -= jingH;
-    diC -= diH;
-    pyeC -= pyeH;
-    //console.log(jingH, diH, pyeH);
-    //console.log(jingC, diC, pyeC);
+    jing2 -= jing1;
+    di2 -= di1;
+    pye2 -= pye1;
     let t = reverse ? 7 : 0;
-    for(let i=0;i<jingH;i++,t+=reverse?-1:1)hpc1d(t).src = DigitToSrc("2");
-    for(let i=0;i<diH;i++,t+=reverse?-1:1)hpc1d(t).src = DigitToSrc("3");
-    for(let i=0;i<pyeH;i++,t+=reverse?-1:1)hpc1d(t).src = DigitToSrc("4");
+    for(let i=0;i<jing1;i++,t+=reverse?-1:1)hpc1d(t).src = DigitToSrc("2");
+    for(let i=0;i<di1;i++,t+=reverse?-1:1)hpc1d(t).src = DigitToSrc("3");
+    for(let i=0;i<pye1;i++,t+=reverse?-1:1)hpc1d(t).src = DigitToSrc("4");
     t = reverse ? 0 : 7;
-    for(let i=0;i<jingC;i++,t+=reverse?1:-1)hpc1d(t).src = DigitToSrc("6");
-    for(let i=0;i<diC;i++,t+=reverse?1:-1)hpc1d(t).src = DigitToSrc("7");
-    for(let i=0;i<pyeC;i++,t+=reverse?1:-1)hpc1d(t).src = DigitToSrc("8");
+    for(let i=0;i<jing2;i++,t+=reverse?1:-1)hpc1d(t).src = DigitToSrc("6");
+    for(let i=0;i<di2;i++,t+=reverse?1:-1)hpc1d(t).src = DigitToSrc("7");
+    for(let i=0;i<pye2;i++,t+=reverse?1:-1)hpc1d(t).src = DigitToSrc("8");
 }
 function dotSquare(x, y){
     if(x<0 || x>3 || y<0 || y>3)return;
     hl[x][y].src = DOT;
 }
+function jiangToMove(){return poscode[19]=="0";}
+function getPieceType(x, y, hand=false){
+    if(hand){
+        let jing1=Number(poscode[16]), di1=Number(poscode[17]), pye1=Number(poscode[18]);
+        let jing2=2, di2=2, pye2=2;
+        for(let i=0;i<WBD;i++)for(let j=0;j<HBD;j++)switch(poscode[j*4+i]){
+            case "2": case "6": jing2--; break;
+            case "3": case "7": di2--; break;
+            case "4": case "8": pye2--; break;
+        }
+        jing2 -= jing1; di2 -= di1; pye2 -= pye1;
+        let t = 2*y + x;
+        if(jiangToMove()){
+            let u = reverse ? 7 : 0;
+            if(reverse?(t>(u-=jing1)):(t<(u+=jing1)))return "2";
+            if(reverse?(t>(u-=di1)):(t<(u+=di1)))return "3";
+            if(reverse?(t>(u-=pye1)):(t<(u+=pye1)))return "4";
+            return "0";
+        }
+        else{
+            let u = reverse ? 0 : 7;
+            if(reverse?(t<(u+=jing2)):(t>(u-=jing2)))return "6";
+            if(reverse?(t<(u+=di2)):(t>(u-=di2)))return "7";
+            if(reverse?(t<(u+=pye2)):(t>(u-=pye2)))return "8";
+            return "0";
+        }
+    }
+    return poscode[UIToIndex(x, y)];
+}
+function replaceAtIndex(s, n, c){return s.slice(0,n) + c + s.slice(n+1);}
+function switchTurn(s){return s.slice(0,19) + (s[19]=="0"?"1":"0");}
+function minusOneCode(s, n){return s.slice(0,n) + (Number(s[n])-1) + s.slice(n+1);}
+function UIToIndex(x, y){if(reverse)return 15-4*y-x; return 4*y+x;}
 function selectSquare(x, y, hand=false){
     deselectAll();
-    selected = [x,y,hand];
-    //implement move highlight, must account for reverse feature (switches player view)
+    if(tb.checkCode(poscode).ended)return;
+    let pt = getPieceType(x, y, hand);
+    if(!(jiangToMove()&&(pt=="1"||pt=="2"||pt=="3"||pt=="4")) && !(!jiangToMove()&&(pt=="5"||pt=="6"||pt=="7"||pt=="8")))return;
+    (hand?hhl:hl)[x][y].src = FRAME;
+    selected = [x, y, hand];
+    if(hand){
+        for(let j=0;j<4;j++)for(let i=0;i<4;i++){
+            if(getPieceType(i, j)!="0"){candidates[i][j]=null; continue;}
+            candidates[i][j] = switchTurn(replaceAtIndex(poscode,UIToIndex(i,j),pt));
+            if(jiangToMove())candidates[i][j] = minusOneCode(candidates[i][j], Number(pt)+14);
+            hl[i][j].src = DOT;
+        }
+    }
+    else{
+
+    }
 }
 function deselectAll(){
     selected = null;
-    for(let i=0;i<WBD;i++)for(let j=0;j<HBD;j++)hl[i][j].src = BLANK;
-    guessesText.innerHTML="";
+    for(let i=0;i<WBD;i++)for(let j=0;j<HBD;j++){hl[i][j].src = BLANK;}
+    for(let i=0;i<2;i++)for(let j=0;j<4;j++)hhl[i][j].src = BLANK;
 }
 function outsideClicked(){
     console.log("Clicked outside");
@@ -236,7 +292,12 @@ function squareClicked(x, y, hand=false){
     else{
         if(x==selected[0] && y==selected[1] && hand==selected[2])deselectAll();
         else{
-            //move piece or deselect all
+            if(hand || candidates[x][y]==null)selectSquare(x, y, hand);
+            else{
+                poscode = candidates[x][y];
+                deselectAll();
+                updateBoard();
+            }
         }
     }
 }
