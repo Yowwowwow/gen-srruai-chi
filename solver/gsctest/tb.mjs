@@ -365,6 +365,49 @@ export function rankToCode(rank, table, side = 'f') {
 export const canonicalCode = (code, table) => rankToCode(codeToRank(code, table), table, 'f');
 export const sameUpToSymmetry = (a, b, table) => codeToRank(a, table) === codeToRank(b, table);
 
+
+// ---------------------------------------------------------------- moving a piece on a code
+// Move the piece on square 'from' to square 'to' (both 0-15, the same numbering as the first 16 digits of the code:
+// a1 = 0, b1 = 1, ..., d4 = 15) in the position described by 'code', and report the result. Piece moves and captures only
+// (no drops). Returns {legal, code, reason, ...}: legal false -> code null and 'reason' says why (invalid code, game already
+// over, empty square, the piece is not of the player to move, or the piece cannot move there). When legal:
+//   code      the 20-digit code after the move (an end-position code if a General was captured)
+//   mover     'f' | 'o', the player who moved; nextSide the player to move next (null if the game ended)
+//   captured  null, or {type, owner:'f'|'o', own:boolean} for a captured piece (it goes to the mover's hand)
+//   ended     true if a General was captured; then winner, loser, suicide and end (see checkCode) are set too
+export function tryMoveCode(code, from, to, mask = 'GJDP') {
+  const fail = (reason) => ({ legal: false, code: null, reason });
+  for (const [n, v] of [['start', from], ['destination', to]]) if (!Number.isInteger(v) || v < 0 || v > 15) return fail(`the ${n} square must be an integer from 0 to 15`);
+  const r = checkCode(code, mask);
+  if (!r.legal) return fail('invalid position code: ' + r.error);
+  if (r.ended) return fail('the game is already over: ' + r.end.text);
+  const { pos, side } = r, other = otherSide(side);
+  const f2 = side === 'f' ? from : 15 - from, t2 = side === 'f' ? to : 15 - to;       // squares in the mover's view
+  const pc = pos.b[f2], fn = squareName(from, 'f'), tn = squareName(to, 'f');
+  if (!pc) return fail(`there is no piece on ${fn}`);
+  if (ownerOf(pc) !== 0) return fail(`the piece on ${fn} belongs to the player who is not to move (${side} is to move)`);
+  if (from === to) return fail('the destination must differ from the start square');
+  const ty = typeOf(pc);
+  if (!((targetMask(pos.b, f2, ty) >> t2) & 1)) {
+    let hint = '';
+    const dx = (t2 & 3) - (f2 & 3), dy = (t2 >> 2) - (f2 >> 2);
+    if (ty === G && Math.abs(dx) === 1 && Math.abs(dy) === 1) hint = ': a General can move diagonally only if one of the two orthogonal squares in between is empty';
+    else if (ty === P && dy === 0) hint = ': a Pye cannot slide past an occupied square';
+    return fail(`a ${NAMES[ty]} on ${fn} cannot move to ${tn}${hint}`);
+  }
+  const move = { from: f2, to: t2, type: ty, cap: pos.b[t2] };
+  const captured = move.cap && typeOf(move.cap) !== G ? { type: NAMES[typeOf(move.cap)], owner: ownerOf(move.cap) ? other : side, own: ownerOf(move.cap) === 0 } : null;
+  const res = playMove(pos, side, move, mask);
+  if (res.ended) {
+    if (!res.end.code) return fail('internal error: ' + res.end.codeError);
+    return { legal: true, code: res.end.code, reason: null, mover: side, nextSide: null, captured: null, ended: true,
+             winner: res.end.winner, loser: res.end.loser, suicide: res.end.suicide, end: res.end };
+  }
+  return { legal: true, code: encodeCode(res.pos, res.side, mask), reason: null, mover: side, nextSide: res.side, captured, ended: false };
+}
+// Shorthand: the resulting code, or null if the move is not possible.
+export const moveByCode = (code, from, to, mask = 'GJDP') => tryMoveCode(code, from, to, mask).code;
+
 // ---------------------------------------------------------------- the chunked table
 async function inflateRaw(u8) {
   if (typeof DecompressionStream !== 'undefined') {
@@ -492,8 +535,9 @@ export function playMove(pos, side, move, mask = 'GJDP') {
     const abs = toAbsolute(q, side);
     const end = { cells: abs.cells, handF: abs.handF, handO: abs.handO, underSq: side === 'f' ? move.to : 15 - move.to,
                   loser: wins ? other : side, winner: wins ? side : other, suicide: !wins };
-    try { end.code = encodeEnd(end, mask); } catch (e) { end.code = null; end.codeError = e.message; }   // the 20-digit end-position code
-    return { ended: true, winner: end.winner, reason: wins ? `${side} captures the opposing General` : `${side} captured its own General`, end };
+    let full = end;                                                    // same fields as checkCode(...).end, plus the code
+    try { const code = encodeEnd(end, mask); full = { ...decodeEnd(code, mask), code }; } catch (e) { end.code = null; end.codeError = e.message; }
+    return { ended: true, winner: full.winner, reason: wins ? `${side} captures the opposing General` : `${side} captured its own General`, end: full };
   }
   return { ended: false, pos: applyMove(pos, move), side: other };
 }

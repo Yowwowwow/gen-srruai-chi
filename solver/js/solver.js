@@ -92,9 +92,14 @@ console.log(queryString);
 let poscode = "43210000000056780000";
 if(tb.checkCode(queryString).legal)poscode=queryString;
 let reverse = false;
-function DigitToSrc(c){
+function DigitToSrc(c, dead=false){
     if(c=="0")return BLANK;
-    let ans = "";
+    if(dead){
+        let ans = "";
+        if(!reverse)if(c=="1")ans="Fd"; else ans="Sdr";
+        else if(c=="1")ans="Fdr"; else ans="Sd";
+        return `img/${ans}.png`; 
+    }
     if(!reverse){
         let l = ["F", "J", "D", "P", "Sr", "Jr", "Dr", "Pr"];
         return `img/${l[Number(c)-1]}.png`;
@@ -105,6 +110,7 @@ function DigitToSrc(c){
 for(let y=0;y<HBD;y++){ //board
     for(let x=0;x<WBD;x++){
         const square = document.createElement("div");
+        const deepbg = document.createElement("img");
         const tbg = document.createElement("img");
         const piece = document.createElement("img");
         square.className = "square";
@@ -112,7 +118,9 @@ for(let y=0;y<HBD;y++){ //board
         square.dataset.y = HBD-1-y;
         square.dataset.s = (x==3&&y==3) ? "img/brc.png" : ((x==0&&y==0) ? "img/tlc.png" : "img/blank.png");
 
-        tbg.src = square.dataset.s;
+        deepbg.src = square.dataset.s;
+        tbg.src = BLANK;
+        tbg.className = "piece";
 
         piece.src = BLANK;
         piece.className = "piece";
@@ -121,6 +129,7 @@ for(let y=0;y<HBD;y++){ //board
         highlight.src = BLANK;
         highlight.className = "piece";
 
+        square.appendChild(deepbg);
         square.appendChild(tbg);
         square.appendChild(piece);
         square.appendChild(highlight);
@@ -196,7 +205,7 @@ function updateBoard(){
     if(check.ended){
         let i = check.end.underSq;
         if(reverse)i = 15-i;
-        bg[i%4][Math.floor(i/4)].src = DigitToSrc(check.end.loser=="o"?"5":"1");
+        bg[i%4][Math.floor(i/4)].src = DigitToSrc(check.end.loser=="o"?"5":"1", true);
     }
     for(let i=0;i<8;i++)hpc1d(i).src = BLANK;
     jing2 -= jing1;
@@ -264,7 +273,11 @@ function selectSquare(x, y, hand=false){
         }
     }
     else{
-
+        let t = reverse ? (15-4*y-x) : (4*y+x);
+        for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+            candidates[i][j] = tb.moveByCode(poscode, t, reverse ? (15-4*j-i) : (4*j+i));
+            if(candidates[i][j]!=null)hl[i][j].src = DOT;
+        }
     }
 }
 function deselectAll(){

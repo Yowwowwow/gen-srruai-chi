@@ -105,3 +105,16 @@ number (0-6, counted from 0 over the pieces on the board in the order a1-d1, a2-
   `isEndCode(code)`, and `encodeEnd({cells, handF, handO, underSq}, mask)` (`underSq` = 0-15 or 'c3'; the captured General is simply absent from `cells`).
 - `playMove(pos, side, move, table.mask)` returns, for a General capture, `{ended: true, winner, reason, end}` where `end` has the same fields
   as above plus `end.code`, the 20-digit code of the final position. `bestLine(...).ended.end` has it too.
+
+## 8. Moving a piece on a code: `moveByCode` / `tryMoveCode`
+```js
+tb.moveByCode(code, from, to)        // -> the new 20-digit code, or null if the move is not possible
+tb.tryMoveCode(code, from, to)       // -> { legal, code, reason, mover, nextSide, captured, ended, ... }
+```
+`from` and `to` are integers 0-15 numbered like the first 16 digits of the code (a1 = 0, b1 = 1, ..., d4 = 15), whoever is to move.
+Piece moves and captures only; drops are not handled by these functions. Returns `null` / `legal: false` (with a readable `reason`)
+when: a square is not an integer 0-15; the code is invalid; the game is already over (end-position code); `from` is empty or holds
+a piece of the player who is not to move; `from === to`; or the piece cannot reach `to` by its movement rule (including a General's
+blocked diagonal and a Pye's blocked slide). A capture of a non-General piece puts that piece into the mover's hand (it shows in
+the hand digits only when the first player captured, since the second player's hand is implied). Capturing a General returns an
+end-position code (`ended: true`, with `winner`, `loser`, `suicide`, `end`).
