@@ -5,6 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Solve every position in gèn srruài chí.">
     <title>gèn srruài chí solver</title>
+    <link rel="preload" href="img/F.png" as="image">
+    <link rel="preload" href="img/Fr.png" as="image">
+    <link rel="preload" href="img/Fd.png" as="image">
+    <link rel="preload" href="img/Fdr.png" as="image">
+    <link rel="preload" href="img/S.png" as="image">
+    <link rel="preload" href="img/Sr.png" as="image">
+    <link rel="preload" href="img/Sd.png" as="image">
+    <link rel="preload" href="img/Sdr.png" as="image">
+    <link rel="preload" href="img/J.png" as="image">
+    <link rel="preload" href="img/Jr.png" as="image">
+    <link rel="preload" href="img/D.png" as="image">
+    <link rel="preload" href="img/Dr.png" as="image">
+    <link rel="preload" href="img/P.png" as="image">
+    <link rel="preload" href="img/Pr.png" as="image">
+    <link rel="preload" href="img/circle.png" as="image">
+    <link rel="preload" href="img/frame.png" as="image">
     <link href="css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="./fonts/iconfont/iconfont.css">
@@ -145,9 +161,9 @@
                 </div>
                 <div id="helpContent" class="modal-body">
                     Input the <a href="help#position-code">20-digit position code</a>:<br>
-                    <input type="text" id="loadcode" name="loadcode" style="margin-top: 6px; margin-bottom: 6px; width: 90%;">
+                    <input type="text" id="loadcode" name="loadcode" oninput="inputLoad()" style="margin-top: 6px; margin-bottom: 6px; width: 90%;">
                     <br>
-                    <button type="button" style="width: min(100px, 50%);" onclick="alert('load')">Load</button>
+                    <button type="button" style="width: min(100px, 50%);" onclick="checkLoad()">Load</button>
                 </div>
                 </div>
             </div>

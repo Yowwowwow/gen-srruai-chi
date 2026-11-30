@@ -91,6 +91,20 @@ const queryString = window.location.search.slice(1);
 console.log(queryString);
 let poscode = "43210000000056780000";
 if(tb.checkCode(queryString).legal)poscode=queryString;
+const loadcode = document.getElementById("loadcode");
+function checkLoad(){
+    let s = loadcode.value;
+    let t = tb.checkCode(s);
+    if(!t.legal){
+        loadcode.setCustomValidity("Invalid or unreachable position!");
+        loadcode.reportValidity();
+    }
+    else{
+        loadcode.setCustomValidity("");
+        window.location.href = window.location.origin + window.location.pathname + "?" + s;
+    }
+}
+function inputLoad(){loadcode.setCustomValidity("");}
 let reverse = false;
 function DigitToSrc(c, dead=false){
     if(c=="0")return BLANK;
