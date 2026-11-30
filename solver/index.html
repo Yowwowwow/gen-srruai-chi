@@ -29,6 +29,9 @@
         .nav-item:hover {
             cursor: pointer;
         }
+        .clickable:hover{
+            cursor: pointer;
+        }
         #board {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
@@ -72,58 +75,22 @@
         .recimg {
             height: 50px;
         }
-        .click-effect {
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            width: 60%;
-            z-index: 10;
-            opacity: 1;
-            pointer-events: none;
-            transform: translate(-50%, -50%) rotate(var(--rot)) scale(0.5);
-            animation: clickEffectAnim 0.5s ease-out forwards;
-        }
-        @keyframes clickEffectAnim {
-            from {
-                transform: translate(-50%, -50%) rotate(var(--rot)) scale(0.5);
-                opacity: 1;
+        /* @media (max-width: 1199.98px) {
+            .limit-height-below-xl {
+                max-height: 50vh;
+                overflow-y: auto;
             }
-            to {
-                transform: translate(-50%, -50%) rotate(var(--rot)) scale(1.8);
-                opacity: 0;
-            }
-        }
-        #victory-effect, #victory-background, #victory-background2{
-            position: fixed;
-            top: 50%;
-            left: 50%;
-            width: min(100vw, 100vh);
-            transform: translate(-50%, -50%);
-            opacity: 0;
-            z-index: 99999;
-            pointer-events: none;
-        }
-        #victory-background {animation: victoryBurst 0.4s linear forwards;}
-        #victory-background2 {animation: victoryBurst 0.8s linear forwards;}
-        #victory-effect.show {animation: victoryPopup 1.25s linear forwards;}
-        @keyframes victoryPopup {
-            0%   { transform: translate(-50%, -50%) scale(0); opacity: 0; }
-            17.5%  { transform: translate(-50%, -50%) scale(0.95); opacity: 0.875; }
-            20%  { transform: translate(-50%, -50%) scale(0.9); opacity: 1; }
-            80%  { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
-            100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
-        }
-        @keyframes victoryBurst {
-            0%   { transform: translate(-50%, -50%) scale(0); opacity: 1; }
-            100% { transform: translate(-50%, -50%) scale(4); opacity: 0; }
+        } */
+        body {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
         }
 </style>
 </head>
 <body style="background-color: #c1791f;">
     <div class="h2 fw-bold" id="loading" style="display: none;">Loading...</div>
     <div id="app">
-        <div id="VBGdiv"></div>
-        <img src="sprites/ctmvictory.png" id="victory-effect">
         <section>
             <div class="container">
                 <nav class="navbar navbar-expand fixed-top" style="background-color: #c2bdb8;">
@@ -258,8 +225,26 @@
 
                             <!-- Right content -->
                             <div class="col-xl-3 col-12 order-xl-3 order-3">
-                            <div id="record" class="p-3">
-                                <p id="guessesText"></p>
+                            <div id="record" class="p-3" style="font-size: 16px; color: black;">
+                                <div style="font-size: 32px;">
+                                    <img id="leftArrow" src="img/left.png" style="height: 32px;" class="clickable" onclick="alert('left')">
+                                    <img id="rightArrow" src="img/right.png" style="height: 32px;" class="clickable" onclick="alert('right')">
+                                    <span id="cmoveText">0</span><br>
+                                </div>
+                                From:
+                                <span id="fromCode">43210000000056780000</span>
+                                <div id="movesText">
+                                    <span>1.Gd1-d2</span>
+                                    <span style="color: #00f;">2.Ga4xb4</span>
+                                    <span>3.Gd2-d1</span>
+                                    <span>4.Gb4-a4</span>
+                                    <span>5.Gd1-d2</span>
+                                    <span>6.J@d3</span>
+                                </div>
+                                <div class="limit-height-below-xl">
+                                    <div id="whoToMove">jiàng to move</div>
+                                    a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>aa<br>
+                                </div>
                             </div>
                             </div>
 
