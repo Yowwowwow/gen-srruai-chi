@@ -32,6 +32,10 @@
         .clickable:hover{
             cursor: pointer;
         }
+        .moveOption{
+            display: inline-block;
+            width: 80px;
+        }
         #board {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
@@ -46,6 +50,12 @@
         }
         .ctglogo{
             width: min(250px, 60vw);
+        }
+        .arrowButton{
+            user-drag: none;
+            -webkit-user-drag: none;
+            user-select: none;
+            -moz-user-select: none;
         }
         .square {
             position: relative;
@@ -225,25 +235,20 @@
 
                             <!-- Right content -->
                             <div class="col-xl-3 col-12 order-xl-3 order-3">
-                            <div id="record" class="p-3" style="font-size: 16px; color: black;">
+                            <div id="record" class="p-3" style="font-size: 14px; color: black;">
                                 <div style="font-size: 32px;">
-                                    <img id="leftArrow" src="img/left.png" style="height: 32px;" class="clickable" onclick="alert('left')">
-                                    <img id="rightArrow" src="img/right.png" style="height: 32px;" class="clickable" onclick="alert('right')">
+                                    <img id="leftArrow" src="img/left.png" style="height: 32px; opacity: 0.33;" class="clickable arrowButton" onclick="lastMove()">
+                                    <img id="rightArrow" src="img/right.png" style="height: 32px; opacity: 0.33;" class="clickable arrowButton" onclick="nextMove()">
                                     <span id="cmoveText">0</span><br>
                                 </div>
-                                From:
-                                <span id="fromCode">43210000000056780000</span>
-                                <div id="movesText">
-                                    <span>1.Gd1-d2</span>
-                                    <span style="color: #00f;">2.Ga4xb4</span>
-                                    <span>3.Gd2-d1</span>
-                                    <span>4.Gb4-a4</span>
-                                    <span>5.Gd1-d2</span>
-                                    <span>6.J@d3</span>
-                                </div>
-                                <div class="limit-height-below-xl">
-                                    <div id="whoToMove">jiàng to move</div>
-                                    a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>a<br>aa<br>
+                                <div class="clickable" onclick="goToMove(0)">From: <span id="fromCode"></span></div>
+                                <div id="movesText"></div>
+                                <div id="whoToMove" style="font-size: 16px;"></div>
+                                <div id="optionsText" class="limit-height-below-xl" style="font-size: 16px;">
+                                    Loading tablebase...
+                                    <!-- <div><span class="moveOption">Ga1xa2</span>win in 3</div>
+                                    <div><span class="moveOption">Jd3xd4</span>draw</div>
+                                    <div><span class="moveOption">Ga1xb2</span>lose in 2</div> -->
                                 </div>
                             </div>
                             </div>
