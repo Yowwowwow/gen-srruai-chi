@@ -1,3 +1,14 @@
+const readyPromise = new Promise((resolve) => {
+  markAsReady = () => {
+    resolve();
+  };
+});
+let table = null;
+async function loadTable() {
+    table = await new tb.ChunkedTable('./gsctest/tb_dtm/').init();
+    markAsReady();
+}
+loadTable();
 const WBD = 4; //board width
 const HBD = 4; //board height
 const board = document.getElementById("board");
@@ -273,19 +284,7 @@ function squareClicked(x, y, hand=false){
         else{
             if(hand || candidates[x][y]==null)selectSquare(x, y, hand);
             else{
-                if(mvstack[moves] != movetexts[x][y]){
-                    while(mvstack.length>moves){
-                        mvstack.pop();
-                        cdstack.pop();
-                    }
-                    mvstack.push(movetexts[x][y]);
-                    cdstack.push(candidates[x][y]);
-                }
-                moves++;
-                poscode = candidates[x][y];
-                deselectAll();
-                updateBoard();
-                updateUI();
+                playMove(movetexts[x][y], candidates[x][y]);
             }
         }
     }
@@ -317,6 +316,21 @@ function goToMove(n){
     updateBoard();
     updateUI();
 }
+function playMove(t, c){
+    if(mvstack[moves] != t){
+        while(mvstack.length>moves){
+            mvstack.pop();
+            cdstack.pop();
+        }
+        mvstack.push(t);
+        cdstack.push(c);
+    }
+    moves++;
+    poscode = c;
+    deselectAll();
+    updateBoard();
+    updateUI();
+}
 const leftArrow = document.getElementById("leftArrow");
 const rightArrow = document.getElementById("rightArrow");
 const cmoveText = document.getElementById("cmoveText");
@@ -324,6 +338,7 @@ const fromCode = document.getElementById("fromCode");
 const movesText = document.getElementById("movesText");
 const whoToMove = document.getElementById("whoToMove");
 const optionsText = document.getElementById("optionsText");
+let analyzeCount = 0;
 function updateUI(){
     leftArrow.style.opacity = moves<=0 ? "0.33" : "1";
     rightArrow.style.opacity = moves>=mvstack.length ? "0.33" : "1";
@@ -337,6 +352,25 @@ function updateUI(){
         mtans += `<span ${i==moves-1?'style="color:#fff;"':''} class="clickable" onclick="goToMove(${i+1})">${i+1}.${mvstack[i]}</span> `;
     }
     movesText.innerHTML = mtans;
+    if(!check.ended){
+        optionsText.innerHTML = "Loading tablebase...";
+        analyzeCount++;
+        analyzePosition(poscode, analyzeCount);
+    }
+    else{
+        optionsText.innerHTML = "";
+    }
+}
+async function analyzePosition(pos, cnt) {
+    await readyPromise;
+    if(analyzeCount != cnt)return;
+    const a = await tb.analyzeCode(table, pos);
+    if(analyzeCount != cnt)return;
+    let ans = "", m = a.moves;
+    for(let i=0;i<m.length;i++){
+        ans += `<div><span class="moveOption" onclick="playMove('${m[i].short}','${m[i].resultCode}')">${m[i].short}</span>${m[i].outcome}</div>`;
+    }
+    optionsText.innerHTML = ans;
 }
 updateBoard();
 updateUI();

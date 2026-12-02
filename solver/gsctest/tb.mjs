@@ -395,16 +395,34 @@ export function tryMoveCode(code, from, to, mask = 'GJDP') {
     else if (ty === P && dy === 0) hint = ': a Pye cannot slide past an occupied square';
     return fail(`a ${NAMES[ty]} on ${fn} cannot move to ${tn}${hint}`);
   }
-  const move = { from: f2, to: t2, type: ty, cap: pos.b[t2] };
+  return resultOfMove(pos, side, { from: f2, to: t2, type: ty, cap: pos.b[t2] }, mask);
+}
+
+// Shared by tryMoveCode and tryCodeAfterMove: apply a (known legal) move to (pos, side) and describe the result.
+function resultOfMove(pos, side, move, mask) {
+  const other = otherSide(side);
   const captured = move.cap && typeOf(move.cap) !== G ? { type: NAMES[typeOf(move.cap)], owner: ownerOf(move.cap) ? other : side, own: ownerOf(move.cap) === 0 } : null;
   const res = playMove(pos, side, move, mask);
   if (res.ended) {
-    if (!res.end.code) return fail('internal error: ' + res.end.codeError);
+    if (!res.end.code) return { legal: false, code: null, reason: 'internal error: ' + res.end.codeError };
     return { legal: true, code: res.end.code, reason: null, mover: side, nextSide: null, captured: null, ended: true,
              winner: res.end.winner, loser: res.end.loser, suicide: res.end.suicide, end: res.end };
   }
   return { legal: true, code: encodeCode(res.pos, res.side, mask), reason: null, mover: side, nextSide: res.side, captured, ended: false };
 }
+// The code after playing 'move', where 'move' is one of the entries of analyze(...).moves (or analyzeCode(...).moves) obtained
+// for THIS code, drops included. Returns the same kind of object as tryMoveCode; codeAfterMove returns just the code or null.
+export function tryCodeAfterMove(code, move, mask = 'GJDP') {
+  const fail = (reason) => ({ legal: false, code: null, reason });
+  const r = checkCode(code, mask);
+  if (!r.legal) return fail('invalid position code: ' + r.error);
+  if (r.ended) return fail('the game is already over: ' + r.end.text);
+  if (!move || !Number.isInteger(move.from) || !Number.isInteger(move.to)) return fail("'move' must be one of the entries of analyze(...).moves");
+  const m = legalMoves(r.pos).find((x) => x.from === move.from && x.to === move.to && x.type === move.type && x.cap === move.cap);
+  if (!m) return fail('this move is not legal in this position (was it taken from the analysis of a different position?)');
+  return resultOfMove(r.pos, r.side, m, mask);
+}
+export const codeAfterMove = (code, move, mask = 'GJDP') => tryCodeAfterMove(code, move, mask).code;
 // Shorthand: the resulting code, or null if the move is not possible.
 export const moveByCode = (code, from, to, mask = 'GJDP') => tryMoveCode(code, from, to, mask).code;
 
@@ -482,10 +500,21 @@ function compareMoves(a, b) {                      // wins (fastest first), draw
   const x = key(a), y = key(b); if (x === y) return 0;
   return a.kind === 1 ? (x < y ? -1 : 1) : (x > y ? -1 : 1);
 }
+
+function requireArgs(fn, table, pos, side) {
+  if (table !== null) {
+    if (!table || !table.ranker || !table.manifest) throw new Error(`${fn}: the first argument must be a loaded table: const table = await new tb.ChunkedTable(url).init()`);
+  }
+  if (typeof pos === 'string') throw new Error(`${fn}: 'pos' is a string. If it is a 20-digit code, use tb.analyzeCode(table, code), or call tb.checkCode(code) and pass its .pos`);
+  if (pos && typeof pos === 'object' && !pos.b && ('legal' in pos || 'ended' in pos)) throw new Error(`${fn}: you passed the whole result of checkCode(); pass its .pos (and .side) instead`);
+  if (!pos || !(pos.b instanceof Uint8Array) || !Array.isArray(pos.h)) throw new Error(`${fn}: 'pos' is ${pos === undefined ? 'undefined' : pos === null ? 'null (an end position has no pos: check r.ended)' : 'not a position object'}; pass the .pos from tb.checkCode(code), tb.decodeCode(code), tb.startPos() or tb.fromAbsolute(...)`);
+  if (side !== 'f' && side !== 'o') throw new Error(`${fn}: 'side' must be 'f' or 'o' (got ${JSON.stringify(side)}); pass the .side that goes with pos`);
+}
 // Value of 'pos' (mover's view) and all its legal moves with outcomes, best first. 'side' ('f' or 'o') says who is to
 // move and is only used for naming squares. With a 'wdl2' table the depth is only known where it can be derived directly
 // (immediate wins and moves into them); plies is null where unknown.
 export async function analyze(table, pos, side = 'f') {
+  requireArgs('analyze', table, pos, side);
   const moves = legalMoves(pos), R = table.ranker, other = otherSide(side);
   const selfWin = moves.some(capturesOpposingGeneral);
   const items = moves.map((m) => ({ ...m, child: null, kind: 0, plies: null, rank: -1, fixed: null }));
@@ -517,6 +546,7 @@ export async function analyze(table, pos, side = 'f') {
         piece: NAMES[it.type], isDrop, fromSq: isDrop ? null : squareName(it.from, side), toSq: squareName(it.to, side),
         captured: cap, terminal: capturesGeneral(it) ? (capturesOpposingGeneral(it) ? 'wins' : 'loses') : null,
         text: moveText(it, side), short: moveShort(it, side), outcome: moveOutcomeText(o), best: compareMoves(it, best) === 0,
+        resultCode: capturesGeneral(it) ? playMove(pos, side, it, table.mask).end.code : encodeCode(it.child, other, table.mask),
       };
     }),
   };
@@ -528,6 +558,8 @@ function moveOutcomeText(o) {
 // Play one of the moves returned by analyze(). Returns {ended:false, pos, side} for the next position, or
 // {ended:true, winner:'f'|'o', reason} when a General was captured.
 export function playMove(pos, side, move, mask = 'GJDP') {
+  requireArgs('playMove', null, pos, side);
+  if (!move || typeof move.to !== 'number') throw new Error("playMove: 'move' must be one of the entries of analyze(...).moves");
   const other = otherSide(side);
   if (capturesGeneral(move)) {
     const wins = capturesOpposingGeneral(move);
@@ -543,6 +575,7 @@ export function playMove(pos, side, move, mask = 'GJDP') {
 }
 // Line of best play (a draw shuffles forever, so it is cut at maxPlies): [{side, move (the analyze() entry)}...]
 export async function bestLine(table, pos, side, maxPlies = 60) {
+  requireArgs('bestLine', table, pos, side);
   const line = []; let ended = null;
   for (let i = 0; i < maxPlies; i++) {
     const a = await analyze(table, pos, side), m = a.moves[0];
@@ -552,6 +585,17 @@ export async function bestLine(table, pos, side, maxPlies = 60) {
     pos = r.pos; side = r.side;
   }
   return { line, ended };
+}
+
+// One call from a 20-digit code to everything: 
+//   {legal:false, error}                         invalid code
+//   {legal:true, ended:true, end}                end position (a General was captured); nothing to analyse
+//   {legal:true, ended:false, code, ...}         plus everything analyze() returns: side, value, rank, moves
+export async function analyzeCode(table, code) {
+  const r = checkCode(code, table.mask);
+  if (!r.legal) return { legal: false, ended: false, error: r.error, errors: r.errors };
+  if (r.ended) return { legal: true, ended: true, code, end: r.end };
+  return { legal: true, ended: false, code, ...(await analyze(table, r.pos, r.side)) };
 }
 export function outcomeText(o, side) {
   const other = otherSide(side);
