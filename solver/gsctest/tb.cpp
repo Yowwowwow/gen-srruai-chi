@@ -763,7 +763,55 @@ static int dumpTable(int n) {
     }
     return 0;
 }
+
+// ---- longest decisive positions: scan the whole table for the largest depths ----
+static string codeOf(const Pos& p, char side) {           // the 20-digit position code (see WEB_API.md)
+    Pos f = side == 'f' ? p : flipPos(p); string s;
+    for (int i = 0; i < 16; i++) { int c = f.b[i]; s += (char)('0' + (c ? typeOf(c) + 4 * ownerOf(c) : 0)); }
+    for (int t = J; t <= P; t++) s += (char)('0' + f.h[0][t]);
+    s += side == 'f' ? '0' : '1';
+    return s;
+}
+static int longestMain(int K) {
+    vector<u64> hist(256, 0);
+    #pragma omp parallel
+    {
+        vector<u64> lh(256, 0);
+        #pragma omp for schedule(static)
+        for (long long ii = 0; ii < (long long)TOTAL; ii++) lh[QT[ii]]++;
+        #pragma omp critical
+        for (int d = 0; d < 256; d++) hist[d] += lh[d];
+    }
+    int maxd = 0; for (int d = 255; d >= 1; d--) if (hist[d]) { maxd = d; break; }
+    u64 nw = 0, nl = 0; for (int d = 1; d < 256; d++) (d & 1 ? nw : nl) += hist[d];
+    printf("positions: %llu wins, %llu losses, %llu draws; deepest decisive value: %d plies\n\n", (unsigned long long)nw, (unsigned long long)nl, (unsigned long long)hist[0], maxd);
+    printf("number of positions (up to mirror/colour symmetry) at the largest depths:\n");
+    for (int d = maxd; d >= 1 && d > maxd - 14; d--) printf("  %3d plies (%s for the player to move): %llu\n", d, d & 1 ? "win " : "loss", (unsigned long long)hist[d]);
+    u64 acc = 0; int T = maxd;
+    for (int d = maxd; d >= 1; d--) { acc += hist[d]; T = d; if (acc >= (u64)K) break; }
+    while (acc > 100000 && T < maxd) { acc -= hist[T]; T++; }
+    vector<pair<int, u64>> found;                          // (depth, rank)
+    #pragma omp parallel
+    {
+        vector<pair<int, u64>> loc;
+        #pragma omp for schedule(static) nowait
+        for (long long ii = 0; ii < (long long)TOTAL; ii++) if (QT[ii] >= T) loc.push_back({QT[ii], (u64)ii});
+        #pragma omp critical
+        found.insert(found.end(), loc.begin(), loc.end());
+    }
+    sort(found.begin(), found.end(), [](auto& a, auto& b) { return a.first != b.first ? a.first > b.first : a.second < b.second; });
+    printf("\nThe %d deepest positions (shown with the first player to move; mirror images and colour-swapped versions are equivalent):\n\n", (int)min<size_t>(K, found.size()));
+    for (size_t i = 0; i < found.size() && i < (size_t)K; i++) {
+        Pos p = unrankPos(found[i].second); int d = found[i].first;
+        printf("#%zu: %s in %d plies (%d moves each side, roughly)   code %s   rank %llu\n", i + 1, d & 1 ? "first player wins" : "first player loses", d, (d + 1) / 2, codeOf(p, 'f').c_str(), (unsigned long long)found[i].second);
+        printAbs(p, 'f');
+        if (i < 5) printBestLine(p, 'f', d + 1);
+        puts("");
+    }
+    return 0;
+}
 static int gDump = 0;
+static int gLongest = 0;
 int queryMain(const string& file, int pvLen, bool verify, bool interactive, const string& posFile) {
     int fd = open(file.c_str(), O_RDONLY); if (fd < 0) { perror("open"); return 1; }
     struct stat sb; fstat(fd, &sb);
@@ -777,6 +825,7 @@ int queryMain(const string& file, int pvLen, bool verify, bool interactive, cons
     QT = (const uint8_t*)base + sizeof(TBHeader);
     printf("table: pieces=%s, %llu positions\n\n", mask.c_str(), (unsigned long long)TOTAL);
     if (gDump) return dumpTable(gDump);
+    if (gLongest) return longestMain(gLongest);
     if (verify) return verifyTable();
     if (interactive) {
         vector<string> lines;
@@ -852,6 +901,7 @@ int main(int argc, char** argv) {
         else if (a == "--query") queryFile = argv[++i];
         else if (a == "--interactive" || a == "-i") interactive = true;
         else if (a == "--dump") gDump = atoi(argv[++i]);
+        else if (a == "--longest") gLongest = atoi(argv[++i]);
         else if (a == "--pos") posFile = argv[++i];
         else if (a == "--bench") benchN = atoi(argv[++i]);
         else if (a == "--ckpt") gCkpt = argv[++i];

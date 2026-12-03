@@ -52,6 +52,11 @@ cdstack.push(poscode);
 const loadcode = document.getElementById("loadcode");
 function checkLoad(){
     let s = loadcode.value;
+    if(s==""){
+        loadcode.setCustomValidity("");
+        window.location.href = window.location.origin + window.location.pathname;
+        return;
+    }
     let t = tb.checkCode(s);
     if(!t.legal){
         loadcode.setCustomValidity("Invalid or unreachable position!");
@@ -338,6 +343,7 @@ const fromCode = document.getElementById("fromCode");
 const movesText = document.getElementById("movesText");
 const whoToMove = document.getElementById("whoToMove");
 const optionsText = document.getElementById("optionsText");
+const currPos = document.getElementById("currPos");
 let analyzeCount = 0;
 function updateUI(){
     leftArrow.style.opacity = moves<=0 ? "0.33" : "1";
@@ -360,6 +366,7 @@ function updateUI(){
     else{
         optionsText.innerHTML = "";
     }
+    currPos.innerHTML = poscode;
 }
 async function analyzePosition(pos, cnt) {
     await readyPromise;

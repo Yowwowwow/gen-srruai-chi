@@ -40,7 +40,7 @@
         Abbreviated as "G" (for General). The general for the first player and the general for the second player, respectively. They move in the same way, like a chess King.
         HOWEVER, they need an intermediate square when moving diagonally, for example, they can only move forward-left when their left square or the front square is empty (or both).
         <br><img src="img/jing.png" class="pcimg"> jíng: Abbreviated as "J". Moves like a shogi Silver General. That is, 1 square forward or 1 square diagonally. Unlike jiàng and srruài, jíng doesn't need an intermediate square when moving diagonally.
-        <br><img src="img/di.png" class="pcimg"> dì: Abbreviated as "D". Moves 1 square forward, back, left or right.
+        <br><img src="img/di.png" class="pcimg"> dʳì: Abbreviated as "D". Moves 1 square forward, back, left or right.
         <br><img src="img/pye.png" class="pcimg"> pyē: Abbreviated as "P". Moves 1 square forward, or like a chess Rook but only horizontally.
         <br>The board is 4×4, and the starting position from the first player's perspective is:
         <br><img src="img/startingpos.png" style="height: 180px;">
@@ -48,13 +48,35 @@
         When you capture a non-General piece, it goes into your hand (also converted to your piece if it was the opponent's). On a move, you can drop a piece in your hand onto any empty square on the board instead of moving a piece already on the board.
         When a player's General gets captured (by themselves or by their opponent), their opponent wins. The game can't end in a draw; when the solver says a position is a draw, it means neither player can force a General capture with perfect play.
     </div>
-    <br><div class="big" id="position-code">2. Position and move notation</div>
+    <br><div class="big">2. Position and move notation</div>
     <div class="small">
-        uhhh I'll write this later
+        <div class="small">
+            Before explaining the notation, let's name each square on the board. Like chess notation, each square is identified by a file letter and a rank number. From the first player's perspective, a1 is the bottom left square, b1 is 1 square to the right of a1, and a2 is 1 square forward from a1.
+            <br><img src="img/sqnames.png" style="height: 180px;"> (from the first player's perspective)
+            <br><b id="position-code">The 20-digit position code:</b>
+            <br>Each position is represented by a 20-digit string. The first 16 digits are 0-8, representing each square in the order of a1-d1, a2-d2, a3-d3, a4-d4, where:
+            <br>0 means empty,
+            <br>1 means jiàng,
+            <br>2 means first player's jíng,
+            <br>3 means first player's dʳì,
+            <br>4 means first player's pyē,
+            <br>5 means srruài,
+            <br>6 means second player's jíng,
+            <br>7 means second player's dʳì,
+            <br>8 means second player's pyē.
+            <br>The 17th, 18th and 19th digits are 0-2, representing the number of jíng, dʳì, pyē in the first player's hand, respectively. 
+            <br>The last digit is 0-6. If both jiàng and srruài are on the board, it means the game hasn't ended, and in this case the last digit is either 0, meaning the first player to play, or 1, meaning the second player to play. If one of the Generals is not on the board, it means it got captured and the game ended, and in this case the last digit (let's call it X) means the General was captured by the X-th piece, ordered based on the square each piece is on, in the order of a1-d1, a2-d2, a3-d3, a4-d4.
+            <br><img src="img/00014030005000081001.png" style="height: 180px;"> This position is 00014030005000081001 if it's the second player's turn.
+            <br><img src="img/00001008073000000013.png" style="height: 180px;"> This position is 00001008073000000013 and the game has ended here.
+            <br><b>The move notation:</b>
+            <br>- If a piece is dropped onto the board, it is notated as X@sq, where X is the abbreviation of the piece and sq is the square name. For example, J@b4 means "A jíng is dropped onto b4".
+            <br>- If a piece moves from square 1 to square 2 without capturing anything, it is notated as Xs1-s2, where X is the abbreviation of the piece, s1 is the name of square 1, and s2 is the name of square 2. For example, Gd1-c2 means "jiàng or srruài moves from d1 to c2 without capturing".
+            <br>- If a piece moves and captures, replace the "-" in the notation above with "x". For example, Pa3xd3 means "The pyē on a3 captures something on d3".
+        </div>
     </div>
     <br><div class="big">3. Solver interface</div>
     <div class="small">
-        uhhh I'll write this later too
+        uhhh I'll write this later
     </div>
     <br><div class="big">4. Differences with <a href="https://yowwowwow.github.io/gen-srruai-chi" target="_blank">the original game</a></div>
     <div class="small">
@@ -63,6 +85,12 @@
         <br>- The original game uses a different system for position and move notation.
         <br>- The pieces look different in the original game, because the logographs for jiàng, srruài, jíng and pyē hadn't been created when it was made.
         <div class="note">- I made the original game in Chinese but I made this solver in English bruhhh</div>
+    </div>
+    <br><div class="big">5. Trivia</div>
+    <div class="small">
+        The starting position is a draw, which is kinda disappointing to me but it is what it is (and I did expect the game to be a draw before solving it).
+        <br>One of the longest forced wins/losses is 30860000004521030001, where the second player loses in 188 moves. Pretty cool.
+        <br><img src="img/30860000004521030001.png" style="height: 180px;"> The position in question.
     </div>
 </body>
 </html>
