@@ -1,1 +1,68 @@
-gèn srruài chí solver help placeholder
+<!DOCTYPE html>
+<html lang="en" style="font-family: Roboto, Arial, sans-serif;">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="gèn srruài chí solver help.">
+    <title>gèn srruài chí solver help</title>
+    <style>
+        body {
+            color: #000;
+        }
+        .big {
+            font-size: 28px;
+            font-weight: bold;
+            margin: 4px 4px 0 0;
+        }
+        .small {
+            font-size: 24px;
+        }
+        .note {
+            font-size: 16px;
+        }
+        .pcimg {
+            height: 60px;
+        }
+    </style>
+</head>
+<body style="background-color: #c1791f;">
+    <div style="font-size: 32px;"><a href="https://yowwowwow.github.io/gen-srruai-chi/solver" target="_blank"><img src="img/logo.png" style="height: 32px; transform: translate(0,8px);"></a> gèn srruài chí solver help</div>
+    <br><div class="big">0. So basically</div>
+    <div class="small">gèn srruài chí solver (gèn srruài chí tòing) is a tool that tells you if each position in gèn srruài chí is winning, losing or drawing, and in how many moves, if not drawing.
+        It uses a tablebase that stores the precomputed results of all positions, which is about 900MB. And gèn srruài chí is a chess-like game I came up with in 2020. I have always wanted
+        to solve it, but I just couldn't be bothered to work out the math, design an efficient way to store and compress the data, and set up a retrograde analysis. Fast forward to late 2026,
+        AI is getting crazy, solving many math problems. It turns out solving gèn srruài chí is also an easy task for it. So why not do it? And that's how gèn srruài chí solver was made. Yes I used AI to build the tablebase.
+    </div>
+    <br><div class="big">1. How to play gèn srruài chí</div>
+    <div class="small">
+        Let's start with the pieces.<br>
+        <img src="img/jiang.png" class="pcimg"> jiàng and <img src="img/srruai.png" class="pcimg"> srruài:
+        Abbreviated as "G" (for General). The general for the first player and the general for the second player, respectively. They move in the same way, like a chess King.
+        HOWEVER, they need an intermediate square when moving diagonally, for example, they can only move forward-left when their left square or the front square is empty (or both).
+        <br><img src="img/jing.png" class="pcimg"> jíng: Abbreviated as "J". Moves like a shogi Silver General. That is, 1 square forward or 1 square diagonally. Unlike jiàng and srruài, jíng doesn't need an intermediate square when moving diagonally.
+        <br><img src="img/di.png" class="pcimg"> dì: Abbreviated as "D". Moves 1 square forward, back, left or right.
+        <br><img src="img/pye.png" class="pcimg"> pyē: Abbreviated as "P". Moves 1 square forward, or like a chess Rook but only horizontally.
+        <br>The board is 4×4, and the starting position from the first player's perspective is:
+        <br><img src="img/startingpos.png" style="height: 180px;">
+        <br>Each turn, the turn player must make a move. Every piece captures the same way it moves. You can also capture your own pieces.
+        When you capture a non-General piece, it goes into your hand (also converted to your piece if it was the opponent's). On a move, you can drop a piece in your hand onto any empty square on the board instead of moving a piece already on the board.
+        When a player's General gets captured (by themselves or by their opponent), their opponent wins. The game can't end in a draw; when the solver says a position is a draw, it means neither player can force a General capture with perfect play.
+    </div>
+    <br><div class="big" id="position-code">2. Position and move notation</div>
+    <div class="small">
+        uhhh I'll write this later
+    </div>
+    <br><div class="big">3. Solver interface</div>
+    <div class="small">
+        uhhh I'll write this later too
+    </div>
+    <br><div class="big">4. Differences with <a href="https://yowwowwow.github.io/gen-srruai-chi" target="_blank">the original game</a></div>
+    <div class="small">
+        - The original game allows a player to claim a draw when they face the same position for the 7th time or more, but this rule is not included here in the solver.
+        <br>- The original game supports time controls, which can also decide the outcome of a game.
+        <br>- The original game uses a different system for position and move notation.
+        <br>- The pieces look different in the original game, because the logographs for jiàng, srruài, jíng and pyē hadn't been created when it was made.
+        <div class="note">- I made the original game in Chinese but I made this solver in English bruhhh</div>
+    </div>
+</body>
+</html>
