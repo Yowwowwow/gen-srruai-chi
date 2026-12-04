@@ -364,6 +364,7 @@ function updateUI(){
         analyzePosition(poscode, analyzeCount);
     }
     else{
+        analyzeCount++;
         optionsText.innerHTML = "";
     }
     currPos.innerHTML = poscode;
